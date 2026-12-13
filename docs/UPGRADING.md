@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 0.5.0](#to-050)
 - [To 0.4.0](#to-040)
   - [S3: preferences](#s3-preferences)
 - [To 0.3.0](#to-030)
@@ -13,6 +14,14 @@
 - [To 0.1.0](#to-010)
 
 ## Unreleased
+
+## To 0.5.0
+
+From **0.4.0**:
+
+```bash
+composer update nowo-tech/notify-kit-bundle
+```
 
 ## To 0.4.0
 

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[0.5.0] - 2026-12-13](#050---2026-12-13)
 - [[0.4.0] - 2026-11-23](#040---2026-11-23)
 - [[0.3.0] - 2026-11-23](#030---2026-11-23)
 - [[0.2.0] - 2026-11-18](#020---2026-11-18)
@@ -15,6 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - [[0.1.0] - 2026-11-15](#010---2026-11-15)
 
 ## [Unreleased]
+
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- `Contract\TranslationDomain::NAME`, `Domain\NotificationIdGeneratorInterface` (service alias to `Infrastructure\Identity\UuidV7NotificationIdGenerator`; override it to mint your own ids) and `Application\Realtime\RealtimeSubscriptionInterface` (implemented by `MercureSubscription`). `Notifier` takes an optional last `?NotificationIdGeneratorInterface` argument.
 
 ### Internal
 
@@ -33,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - PHP 8.6 and Symfony 8.2 support in CI (both stable, no allowed failures): `composer.json` allows PHP below 8.7 (was below 8.6) and `.github/workflows/forward-compat.yml` runs PHP 8.6 / Symfony 8.1 and PHP 8.5 / Symfony 8.2 cells.
 - Demo: Symfony 8.2.
+
+[0.5.0]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.5.0
 
 ## [0.4.0] - 2026-11-23
 
@@ -253,5 +262,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   every MySQL dedupe claim look successful, so a duplicate notice can get through (fails open: no leak). Leave it off on
   that connection.
 
-[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.5.0...HEAD
 [0.1.0]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.1.0
