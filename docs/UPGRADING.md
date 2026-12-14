@@ -15,6 +15,20 @@
 
 ## Unreleased
 
+To 0.6.0, from **0.5.0**:
+
+```bash
+composer update nowo-tech/notify-kit-bundle
+```
+
+- `doctrine/dbal` stays at `^3.9 || ^4.0` (CI runs DBAL 4). On DBAL 3.10 the Database suite passes on MySQL 8.4 and
+  PostgreSQL 16; a host listener that nests `transactional()` needs savepoints, which DBAL 4 always uses.
+- A connection still inside a transaction at the end of a request / command / message is reported with a warning
+  and its events wait for a later boundary; worker-mode hosts that never keep a transaction open across a request
+  may set `doctrine.close_open_transaction_at_boundary: true` to close it there. See the delivery model in
+  [USAGE.md](USAGE.md) (events can be lost on `exit()`, a fatal error or a killed process; daemons call
+  `nowo_notify_kit.after_commit`'s `drain()`).
+
 ## To 0.5.0
 
 From **0.4.0**:

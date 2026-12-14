@@ -96,8 +96,9 @@ final readonly class NotifyKitTransactions implements UnitOfWorkInterface
             if (is_object($native)) {
                 $this->afterCommit->hold($native, $connection->getTransactionNestingLevel(), $then);
             } else {
-                $this->afterCommit->drain();
-                $this->afterCommit->run($then);
+                // Behind the ready work, run at level 0 in order (also when this call comes from a listener while the
+                // queue drains).
+                $this->afterCommit->defer($then);
             }
         }
         $this->drainAtLevelZero($connection);

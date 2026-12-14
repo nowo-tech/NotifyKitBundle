@@ -26,8 +26,8 @@ resetter between requests.
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Mutable state in shared services | ✅ | Only `AfterCommitQueue`: events of calls that joined a host transaction, held per native connection (`WeakMap`) and level, then *ready* after the commit until a safe point (audit QL-M1: never run inside the driver commit, so a listener cannot leave the host connection at nesting level 1 across requests) |
-| `ResetInterface` / `kernel.reset` | ✅ | `AfterCommitQueue::reset()` (tag `kernel.reset`), never relied on alone: `AfterCommitQueueResetListener` drains the ready work and drops the held work on `kernel.finish_request` (main request), `kernel.terminate`, `console.terminate`, `WorkerMessageHandledEvent` and `WorkerMessageFailedEvent`; tested |
+| Mutable state in shared services | ✅ | Only `AfterCommitQueue`: events of calls that joined a host transaction, held per native connection (`WeakMap`) and level, then *ready* after the commit until a safe point (audit QL-M1: never run inside the driver commit, so a listener cannot leave the host connection at nesting level 1 across requests); a failed driver commit drops the held events; the boundary reports a bundle connection still inside a transaction and keeps its queue, or closes it with `doctrine.close_open_transaction_at_boundary: true` (recommended in worker mode); the `draining` flag is set and cleared inside one `drain()` call (audit ZJM) |
+| `ResetInterface` / `kernel.reset` | ✅ | `AfterCommitQueueResetListener::reset()` (tag `kernel.reset`) with the same level check as a boundary: at level 0 it drains the ready work and drops the held work, inside a transaction it runs and drops nothing (audit ZJM R1: the queue's own reset used to drain inside the host transaction); the same on `kernel.finish_request` (main request), `kernel.terminate`, `console.terminate`, `WorkerMessageHandledEvent` and `WorkerMessageFailedEvent`; tested |
 | Cross-user leakage | ✅ | `WorkerRequestLoopTest`: no row of A is ever returned to B, the unread count only grows with the user's own rows, `heldCount()` is 0 at the start of every request; S2: 2,000 alternating requests of two people (notify, count, bell menu, *mark all as read* with CSRF, another session's token refused) on one kept-alive kernel through the real firewall and endpoints; S3: 2,000 alternating preference saves (autosave with tokens) and page loads of two people, each always seeing only their own choice, memory flat |
 | Memory growth | ✅ | < 1 MiB drift after warm-up over 2,000 requests (both loops) |
 | Per-request read state (S2) | ✅ | None kept: the visibility, the unread count of the bell and the current person are computed per call (no memo), so nothing can leak between requests |
@@ -45,7 +45,7 @@ resetter between requests.
 | `Application\Notifier`, `Inbox`, `Retention\Retention`, `Default\PersonalOnlyAccessChecker` | `final readonly`, collaborators only | ✅ |
 | `Application\TypeRegistry` | Types and categories merged once when built (configuration + tagged providers), immutable | ✅ boot data, not request data |
 | `Infrastructure\Persistence\DbalNotificationStore`, `NotifyKitTransactions` | `final readonly`; connection resolved per call | ✅ |
-| `Infrastructure\Persistence\AfterCommitQueue` | Held events per native connection | ✅ cleared at every boundary + `kernel.reset` (tested) |
+| `Infrastructure\Persistence\AfterCommitQueue` | Held events per native connection | ✅ cleared at every boundary + `kernel.reset`, both only at level 0 (tested) |
 | `Infrastructure\Persistence\AfterCommitMiddleware` / `AfterCommitConnection` | Wraps the driver; no state of its own | ✅ |
 | `Infrastructure\Doctrine\NotifyKitMetadataListener` | Table prefix only | ✅ |
 | `Infrastructure\Recipient\DoctrineRecipientResolver` | `final readonly`; detaches users it loaded | ✅ |

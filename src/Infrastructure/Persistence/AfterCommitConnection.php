@@ -6,6 +6,7 @@ namespace Nowo\NotifyKitBundle\Infrastructure\Persistence;
 
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware\AbstractConnectionMiddleware;
+use Throwable;
 
 use function is_object;
 use function preg_match;
@@ -50,11 +51,22 @@ final class AfterCommitConnection extends AbstractConnectionMiddleware
     }
 
     /**
-     * Commits, then marks the work held for this connection ready (it runs at the next safe point, audit QL-M1).
+     * Commits, then marks the work held for this connection ready (it runs at the next safe point, audit QL-M1). A
+     * failed commit (a PostgreSQL deferred constraint, a lost connection) drops the held work before the failure is
+     * rethrown, so it can never be announced with a later transaction (audit ZJM-4).
      */
     public function commit(): void
     {
-        parent::commit();
+        try {
+            parent::commit();
+        } catch (Throwable $exception) {
+            $native = $this->getNativeConnection();
+            if (is_object($native)) {
+                $this->queue->rolledBack($native);
+            }
+
+            throw $exception;
+        }
         $native = $this->getNativeConnection();
         if (is_object($native)) {
             $this->queue->committed($native);
