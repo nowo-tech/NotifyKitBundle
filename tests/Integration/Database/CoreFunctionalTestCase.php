@@ -46,6 +46,7 @@ use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\Service\ResetInterface;
 use Throwable;
 
 use function array_map;
@@ -222,7 +223,7 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
         $connection->commit();
         self::assertSame([], $this->listener()->events, 'never inside the driver commit (audit QL-M1)');
         self::assertSame(1, $this->queue()->readyCount());
-        $this->queue()->reset(); // the request boundary
+        $this->boundary()->onBoundary(); // the request boundary
         self::assertCount(1, $this->listener()->of(NotificationRecordedEvent::class));
         self::assertSame(1, (int) $connection->fetchOne(sprintf('SELECT COUNT(*) FROM %s', $this->table())));
         self::assertSame(0, $this->flushSpy()->flushes);
@@ -356,7 +357,7 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('b')], null, null, 'invite:1', '/b'));
         $connection->commit();
         $connection->commit();
-        $this->queue()->reset();
+        $this->boundary()->onBoundary();
 
         self::assertSame(['b'], $this->column('SELECT recipient_id FROM %s'));
         $recorded = $this->listener()->of(NotificationRecordedEvent::class);
@@ -394,7 +395,7 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
         $connection->beginTransaction();
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('a')], null, null, 'invite:1', '/a'));
         $connection->commit();
-        $this->queue()->reset();
+        $this->boundary()->onBoundary();
 
         self::assertSame([], $errors);
         self::assertSame([0, 0], $levels, 'listeners run with the connection at level 0 (audit QL-M1)');
@@ -538,6 +539,48 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
         self::assertSame([], $this->column('SELECT recipient_id FROM %s ORDER BY recipient_id'));
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('b')], null, null, 'invite:2', '/b'));
         self::assertCount(1, $this->listener()->of(NotificationRecordedEvent::class));
+    }
+
+    /**
+     * Audit ZJM R1: `kernel.reset` (Messenger after every message, the test client between requests) inside a host
+     * transaction runs nothing there (a listener write would join the host transaction and vanish with its rollback)
+     * and drops nothing committed: the event of the unit committed before it arrives at the next boundary at level 0,
+     * the one of the rolled-back transaction never does.
+     */
+    public function testKernelResetInsideATransactionNeitherRunsNorDropsCommittedEvents(): void
+    {
+        $kernel     = $this->boot();
+        $connection = $this->connection();
+        $connection->executeStatement('DROP TABLE IF EXISTS zjm_probe');
+        $connection->executeStatement('CREATE TABLE zjm_probe (recipient VARCHAR(20) NOT NULL, nesting INT NOT NULL)');
+        $dispatcher = $kernel->getContainer()->get('event_dispatcher');
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $dispatcher->addListener(NotificationRecordedEvent::class, static function (NotificationRecordedEvent $event) use ($connection): void {
+            $nesting = $connection->getTransactionNestingLevel();
+            $connection->transactional(static function (Connection $c) use ($event, $nesting): void {
+                $c->insert('zjm_probe', ['recipient' => $event->recipient->id, 'nesting' => $nesting]);
+            });
+        });
+        $connection->beginTransaction();
+        $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('a')], null, null, 'invite:1', '/a'));
+        $connection->commit();
+        $connection->beginTransaction();
+        $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('b')], null, null, 'invite:2', '/b'));
+        $this->boundary()->onBoundary();
+        $resetter = $kernel->getContainer()->get('services_resetter');
+        self::assertInstanceOf(ResetInterface::class, $resetter);
+        $resetter->reset();
+        self::assertSame(1, $connection->getTransactionNestingLevel());
+        self::assertSame([], $this->listener()->events, 'nothing runs inside the open transaction');
+        $connection->rollBack();
+        $this->boundary()->onBoundary();
+        self::assertSame(['a'], array_map(static fn (NotificationRecordedEvent $e): string => $e->recipient->id, $this->listener()->of(NotificationRecordedEvent::class)));
+        $rows = [];
+        foreach ($connection->fetchAllAssociative('SELECT recipient, nesting FROM zjm_probe') as $row) {
+            $rows[] = [(string) $row['recipient'], (int) $row['nesting']];
+        }
+        self::assertSame([['a', 0]], $rows, 'the listener wrote at level 0, committed');
+        $connection->executeStatement('DROP TABLE zjm_probe');
     }
 
     public function testReadyEventsRunAtTheNextUnitOfWork(): void

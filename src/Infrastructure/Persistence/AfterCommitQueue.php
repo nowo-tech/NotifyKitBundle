@@ -39,7 +39,7 @@ final class AfterCommitQueue implements ResetInterface
     private WeakMap $held;
 
     /** @var list<Closure(): void> */
-    // @igor-ignore - reset() runs and empties this list through drain() (ready work is executed, never dropped), which Igor cannot see.
+    // @igor-ignore - the reset listener drains this list at nesting level 0 and only then calls reset(); inside a transaction it keeps it (audit ZJM R1).
     #[WorkerSafe]
     private array $ready = [];
 
@@ -128,11 +128,13 @@ final class AfterCommitQueue implements ResetInterface
      * Runs the ready work, oldest first (work that becomes ready meanwhile runs too). Call it only where no transaction
      * of the bundle connection is open. Not re-entrant: a call made by a work item while the queue drains returns at
      * once, and the outer loop runs what was added meanwhile in FIFO order (audit ZJM N1).
+     *
+     * @return bool false when called while the queue drains (nothing ran here; the outer loop runs it)
      */
-    public function drain(): void
+    public function drain(): bool
     {
         if ($this->draining) {
-            return;
+            return false;
         }
         $this->draining = true;
         try {
@@ -142,6 +144,8 @@ final class AfterCommitQueue implements ResetInterface
         } finally {
             $this->draining = false;
         }
+
+        return true;
     }
 
     /**
@@ -180,19 +184,23 @@ final class AfterCommitQueue implements ResetInterface
     }
 
     /**
-     * Request / message boundary and `kernel.reset`: runs the ready work, then drops everything still held. Held work
-     * at a boundary means the surrounding transaction never committed through the bundle's DBAL middleware: logged as
-     * a warning.
+     * Drops what is still held or ready. Only {@see AfterCommitQueueResetListener} calls it, at a boundary or on
+     * `kernel.reset` (the listener carries that tag, not this service), after {@see drain()} and only with the
+     * connection at nesting level 0: what is left is work of a transaction that never committed through the bundle's
+     * DBAL middleware. Logged as a warning. It never runs work (it used to drain, also inside an open host transaction,
+     * audit ZJM R1). While the queue drains it does nothing (the outer loop still runs the ready work, audit ZJM R1).
      */
     public function reset(): void
     {
-        $this->drain();
-        $this->ready = [];
-        $count       = $this->heldCount();
+        if ($this->draining) {
+            return;
+        }
+        $count = $this->heldCount() + $this->readyCount();
         if ($count > 0) {
             ($this->logger ?? new NullLogger())->warning('nowo_notify_kit: dropped {count} after-commit item(s) of a transaction that did not commit through the bundle middleware.', ['count' => $count]);
         }
-        $this->held = new WeakMap();
+        $this->held  = new WeakMap();
+        $this->ready = [];
     }
 
     /**

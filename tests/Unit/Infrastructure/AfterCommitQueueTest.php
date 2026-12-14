@@ -248,6 +248,40 @@ final class AfterCommitQueueTest extends TestCase
         self::assertSame(['alice:enabled', 'bob:deleted', 'carol:created', 'after'], $this->ran, 'the guard is released');
     }
 
+    public function testWhileTheQueueDrainsANestedDrainAndResetDoNothing(): void
+    {
+        $logger = new MemoryLogger();
+        $queue  = new AfterCommitQueue($logger);
+        $native = new stdClass();
+        $queue->hold($native, 1, function () use ($queue): void {
+            $this->ran[] = $queue->drain() ? 'nested drain ran' : 'nested drain returned false';
+            $queue->reset();
+        });
+        $queue->hold($native, 1, $this->work('second'));
+        $queue->committed($native);
+        self::assertTrue($queue->drain());
+        self::assertSame(['nested drain returned false', 'second'], $this->ran, 'nothing dropped while draining (audit ZJM R1)');
+        self::assertSame([], $logger->records);
+    }
+
+    public function testKernelResetUsesTheLevelCheck(): void
+    {
+        $queue      = new AfterCommitQueue();
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $listener   = new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($this->registry($connection), $queue));
+        $native     = new stdClass();
+        $queue->hold($native, 1, $this->work('committed'));
+        $queue->committed($native);
+        $connection->beginTransaction();
+        $listener->reset();
+        self::assertSame([], $this->ran, 'nothing runs inside a transaction (audit ZJM R1)');
+        self::assertSame(1, $queue->readyCount(), 'committed work is kept');
+        $connection->commit();
+        $listener->reset();
+        self::assertSame(['committed'], $this->ran);
+        self::assertSame(0, $queue->readyCount());
+    }
+
     public function testTheBoundaryWithoutAResolvableConnectionOnlyDrains(): void
     {
         $queue    = new AfterCommitQueue();

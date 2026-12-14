@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `kernel.reset` (Messenger resets the services after every message, the test client between requests) no longer
+  runs after-commit work inside an open host transaction (a listener's write joined it and was lost when the host
+  rolled back): it now runs through the same level check as the request boundary, and the queue's own `reset()` never
+  runs work (audit ZJM R1).
+- The public `drain()` returns `false` when it is called by after-commit work while the queue drains (nothing ran
+  there; the outer drain runs it).
 - A failed driver commit (a PostgreSQL deferred constraint, a lost connection) now drops the held after-commit
   events before the failure is rethrown (audit ZJM-4); they were kept and announced with the next transaction of the
   connection, for rows that were never committed. The fix for after-commit events that ran inside the driver commit
@@ -30,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   longer delivers the rest first; events arrive in commit order (audit ZJM N1).
 
 ### Added
+
+New setting and service, hence 0.6.0 (no breaking change).
 
 - `doctrine.close_open_transaction_at_boundary` (default `false`): close the bundle's connection, rolling its
   transaction back, when it is still inside a transaction at a request / command / message boundary (FrankenPHP

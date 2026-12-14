@@ -328,7 +328,8 @@ context the recipient can no longer open even before the host calls `forgetConte
 - **Delivery model** (audit ZJM): held events become ready on the outermost commit and run at nesting level 0, in
   commit order and never re-entrantly: at the bundle's next call at level 0, at the request / console / Messenger
   boundary (Messenger: after the ack), or on the host's call to `nowo_notify_kit.after_commit`'s `drain()`
-  (daemons). They live in memory only and are lost on `exit()`, a fatal error, SIGKILL or an out-of-memory kill. A
+  (daemons; `false` inside a transaction or when called while the queue drains). `kernel.reset` goes through the
+  same level check (audit ZJM R1). They live in memory only and are lost on `exit()`, a fatal error, SIGKILL or an out-of-memory kill. A
   connection still inside a transaction at a boundary is logged and keeps its queue; with
   `doctrine.close_open_transaction_at_boundary: true` (worker mode) it is closed instead (rolled back, events
   dropped). Details in [USAGE.md](USAGE.md).

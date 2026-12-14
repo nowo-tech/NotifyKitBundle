@@ -410,9 +410,10 @@ transaction nesting level 0, in order (first committed, first delivered), at the
 - the end of the main request (`kernel.finish_request`), `kernel.terminate`, `console.terminate`, or Messenger's
   `WorkerMessageHandledEvent` / `WorkerMessageFailedEvent` (so for a Messenger handler they arrive after the message
   is acknowledged);
-- your own call to `AfterCommitQueueResetListener->drain()` (service ``nowo_notify_kit.after_commit``), which runs them now when the connection is at level 0
-  and returns `false` otherwise. Long-running daemons and loops without one of those boundaries call it after their
-  commit.
+- your own call to `AfterCommitQueueResetListener->drain()` (service `nowo_notify_kit.after_commit`), which runs them
+  now when the connection is at level 0 and returns `false` otherwise: inside a transaction, or when after-commit work
+  calls it while the queue drains (the outer drain runs the rest). Long-running daemons and loops without one of those
+  boundaries call it after their commit.
 
 Held events live in memory only: they are lost when the process ends before that point (`exit()`, a fatal error,
 SIGKILL, an out-of-memory kill). A listener that must never miss a change reads the bundle's tables instead (or
@@ -426,7 +427,7 @@ listener commits, or a console application or a Messenger worker runs inside a t
 
 
 Every service is stateless except the after-commit queue, which holds the events of a transaction that joined a host
-transaction and is cleared at every request, command and message boundary (and on `kernel.reset`). See
+transaction and is cleared at every request, command and message boundary (and on `kernel.reset`), each time only with the connection at level 0. See
 [FRANKENPHP-WORKER-AUDIT.md](FRANKENPHP-WORKER-AUDIT.md).
 
 ## Translations and overrides

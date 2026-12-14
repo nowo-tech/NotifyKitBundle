@@ -15,7 +15,7 @@
 
 ## Unreleased
 
-To 0.5.1, from **0.5.0**:
+To 0.6.0, from **0.5.0**:
 
 ```bash
 composer update nowo-tech/notify-kit-bundle
