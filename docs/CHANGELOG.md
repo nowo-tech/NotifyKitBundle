@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[0.6.0] - 2026-12-14](#060---2026-12-14)
 - [[0.5.0] - 2026-12-13](#050---2026-12-13)
 - [[0.4.0] - 2026-11-23](#040---2026-11-23)
 - [[0.3.0] - 2026-11-23](#030---2026-11-23)
@@ -16,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - [[0.1.0] - 2026-11-15](#010---2026-11-15)
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-14
 
 ### Fixed
 
@@ -45,6 +48,8 @@ New setting and service, hence 0.6.0 (no breaking change).
 - Service `nowo_notify_kit.after_commit` (`AfterCommitQueueResetListener::drain()`): delivers committed events now
   when the connection is at nesting level 0, for daemons without a request / console / Messenger boundary. The
   delivery model is documented in USAGE.md.
+
+[0.6.0]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.6.0
 
 ## [0.5.0] - 2026-12-13
 
@@ -292,5 +297,5 @@ New setting and service, hence 0.6.0 (no breaking change).
   every MySQL dedupe claim look successful, so a duplicate notice can get through (fails open: no leak). Leave it off on
   that connection.
 
-[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.6.0...HEAD
 [0.1.0]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.1.0
