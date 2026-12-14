@@ -17,6 +17,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed driver commit (a PostgreSQL deferred constraint, a lost connection) now drops the held after-commit
+  events before the failure is rethrown (audit ZJM-4); they were kept and announced with the next transaction of the
+  connection, for rows that were never committed. The fix for after-commit events that ran inside the driver commit
+  (audit QL-M1, since 0.1.0: they run at a safe point at nesting level 0) is unchanged and now covered by a regression
+  test where a listener writes with `$connection->transactional()`, on MySQL 8.4 and PostgreSQL 16.
+- Worker mode: the boundary listener closes the bundle's connection (with a warning) when it is still inside a
+  transaction at the end of a request, command or message, so the next one starts at nesting level 0 (audit ZJM-2).
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

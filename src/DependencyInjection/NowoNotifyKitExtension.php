@@ -240,7 +240,7 @@ final class NowoNotifyKitExtension extends Extension implements PrependExtension
             ->setArguments([$logger])
             ->addTag('kernel.reset', ['method' => 'reset']);
         $reset = $container->register(AfterCommitQueueResetListener::class, AfterCommitQueueResetListener::class)
-            ->setArguments([new Reference(AfterCommitQueue::class)])
+            ->setArguments([new Reference(AfterCommitQueue::class), new Reference(self::TRANSACTIONS), $logger])
             ->addTag('kernel.event_listener', ['event' => 'kernel.finish_request', 'method' => 'onFinishRequest', 'priority' => -1024])
             ->addTag('kernel.event_listener', ['event' => 'kernel.terminate', 'method' => 'onBoundary', 'priority' => -1024])
             ->addTag('kernel.event_listener', ['event' => 'console.terminate', 'method' => 'onBoundary', 'priority' => -1024]);

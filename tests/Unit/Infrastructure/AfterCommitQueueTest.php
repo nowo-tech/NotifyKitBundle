@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Nowo\NotifyKitBundle\Tests\Unit\Infrastructure;
 
 use Closure;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\Persistence\ManagerRegistry;
 use Nowo\NotifyKitBundle\Infrastructure\Persistence\AfterCommitConnection;
 use Nowo\NotifyKitBundle\Infrastructure\Persistence\AfterCommitQueue;
 use Nowo\NotifyKitBundle\Infrastructure\Persistence\AfterCommitQueueResetListener;
+use Nowo\NotifyKitBundle\Infrastructure\Persistence\NotifyKitTransactions;
 use Nowo\NotifyKitBundle\Tests\Fixtures\MemoryLogger;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -134,6 +138,88 @@ final class AfterCommitQueueTest extends TestCase
         $queue->hold($connection, 1, $this->work('x'));
         $listener->onBoundary();
         self::assertSame(0, $queue->heldCount());
+    }
+
+    public function testAFailedDriverCommitDropsTheHeldWorkAndRethrows(): void
+    {
+        $native  = new stdClass();
+        $failure = new RuntimeException('deferred constraint');
+        $driver  = $this->createStub(DriverConnection::class);
+        $driver->method('getNativeConnection')->willReturn($native);
+        $driver->method('commit')->willThrowException($failure);
+        $queue = new AfterCommitQueue();
+        $queue->hold($native, 1, $this->work('phantom'));
+        try {
+            (new AfterCommitConnection($driver, $queue))->commit();
+            self::fail('the commit failure is rethrown');
+        } catch (RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+        self::assertSame([0, 0], [$queue->heldCount(), $queue->readyCount()]);
+        $queue->committed($native);
+        $queue->drain();
+        self::assertSame([], $this->ran, 'a later commit never announces the failed transaction (audit ZJM-4)');
+
+        $lost = $this->createStub(DriverConnection::class);
+        $lost->method('getNativeConnection')->willReturn('not an object');
+        $lost->method('commit')->willThrowException(new RuntimeException('lost'));
+        $this->expectExceptionMessage('lost');
+        (new AfterCommitConnection($lost, $queue))->commit();
+    }
+
+    public function testTheBoundaryClosesAConnectionLeftInsideATransaction(): void
+    {
+        $logger     = new MemoryLogger();
+        $queue      = new AfterCommitQueue($logger);
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $listener   = new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($this->registry($connection), $queue), $logger);
+        $connection->beginTransaction();
+        $connection->beginTransaction();
+        $native = $connection->getNativeConnection();
+        self::assertIsObject($native);
+        $queue->hold($native, 2, $this->work('never committed'));
+        $queue->hold(new stdClass(), 1, $this->work('other'));
+        $queue->committed(new stdClass());
+
+        $listener->onBoundary();
+        self::assertSame(0, $connection->getTransactionNestingLevel(), 'closed: back at level 0 (audit ZJM-2)');
+        self::assertFalse($connection->isTransactionActive());
+        self::assertSame([], $this->ran);
+        self::assertSame('warning', $logger->records[0][0]);
+        self::assertStringContainsString('still at transaction nesting level', $logger->records[0][1]);
+        self::assertSame(2, $logger->records[0][2]['level']);
+        self::assertSame(1, (int) $connection->fetchOne('SELECT 1'), 'the next unit gets a fresh connection');
+
+        // Level 0: kept open, ready work runs.
+        $other = new stdClass();
+        $queue->hold($other, 1, $this->work('ready'));
+        $queue->committed($other);
+        $listener->onBoundary();
+        self::assertSame(['ready'], $this->ran);
+        self::assertTrue($connection->isConnected());
+    }
+
+    public function testTheBoundaryWithoutAResolvableConnectionOnlyDrains(): void
+    {
+        $queue    = new AfterCommitQueue();
+        $registry = $this->createStub(ManagerRegistry::class);
+        $registry->method('getManagerNames')->willReturn([]);
+        $registry->method('getConnectionNames')->willReturn([]);
+        $native = new stdClass();
+        $queue->hold($native, 1, $this->work('ready'));
+        $queue->committed($native);
+        (new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($registry, $queue)))->onBoundary();
+        self::assertSame(['ready'], $this->ran);
+    }
+
+    private function registry(Connection $connection): ManagerRegistry
+    {
+        $registry = $this->createStub(ManagerRegistry::class);
+        $registry->method('getManagerNames')->willReturn([]);
+        $registry->method('getConnectionNames')->willReturn(['default' => 'connection.default']);
+        $registry->method('getConnection')->willReturn($connection);
+
+        return $registry;
     }
 
     /**
