@@ -325,6 +325,13 @@ context the recipient can no longer open even before the host calls `forgetConte
   two rows; there is no lost update.
 - **Events** (§6.6) are dispatched after commit, carry IDs only, and are buffered per call (no service state across
   requests).
+- **Delivery model** (audit ZJM): held events become ready on the outermost commit and run at nesting level 0, in
+  commit order and never re-entrantly: at the bundle's next call at level 0, at the request / console / Messenger
+  boundary (Messenger: after the ack), or on the host's call to `nowo_notify_kit.after_commit`'s `drain()`
+  (daemons). They live in memory only and are lost on `exit()`, a fatal error, SIGKILL or an out-of-memory kill. A
+  connection still inside a transaction at a boundary is logged and keeps its queue; with
+  `doctrine.close_open_transaction_at_boundary: true` (worker mode) it is closed instead (rolled back, events
+  dropped). Details in [USAGE.md](USAGE.md).
 - Dropped connections: one retry on `ConnectionLost` (DBAL 4 reconnects lazily).
 - **Contention** surfaces as `TransientStorageFailure`, answered 409 + `Retry-After` + `CONFLICT_001` (503 as a host
   option; 0.2.0, REQ-RUNTIME-003 rule 6). Write paths, codes and residual risks: [CONCURRENCY.md](CONCURRENCY.md).

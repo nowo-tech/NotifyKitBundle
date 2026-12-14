@@ -172,7 +172,7 @@ final class AfterCommitQueueTest extends TestCase
         $logger     = new MemoryLogger();
         $queue      = new AfterCommitQueue($logger);
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $listener   = new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($this->registry($connection), $queue), $logger);
+        $listener   = new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($this->registry($connection), $queue), $logger, true);
         $connection->beginTransaction();
         $connection->beginTransaction();
         $native = $connection->getNativeConnection();
@@ -197,6 +197,55 @@ final class AfterCommitQueueTest extends TestCase
         $listener->onBoundary();
         self::assertSame(['ready'], $this->ran);
         self::assertTrue($connection->isConnected());
+    }
+
+    public function testByDefaultTheBoundaryOnlyWarnsAboutAnOpenTransaction(): void
+    {
+        $logger     = new MemoryLogger();
+        $queue      = new AfterCommitQueue($logger);
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $listener   = new AfterCommitQueueResetListener($queue, new NotifyKitTransactions($this->registry($connection), $queue), $logger);
+        $connection->beginTransaction();
+        $native = $connection->getNativeConnection();
+        self::assertIsObject($native);
+        $queue->hold($native, 1, $this->work('held'));
+
+        $listener->onBoundary();
+        self::assertSame(1, $connection->getTransactionNestingLevel(), 'not closed (audit ZJM N2)');
+        self::assertSame('warning', $logger->records[0][0]);
+        self::assertStringContainsString('waits for a later boundary', $logger->records[0][1]);
+        self::assertSame(1, $queue->heldCount(), 'kept for the host commit');
+        self::assertFalse($listener->drain());
+
+        $connection->commit();
+        $queue->committed($native);
+        self::assertSame([], $this->ran);
+        self::assertTrue($listener->drain());
+        self::assertSame(['held'], $this->ran);
+        self::assertTrue((new AfterCommitQueueResetListener($queue))->drain(), 'no connection to check');
+    }
+
+    public function testANestedDrainKeepsTheOrder(): void
+    {
+        $queue        = new AfterCommitQueue();
+        $connection   = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $transactions = new NotifyKitTransactions($this->registry($connection), $queue);
+        $native       = new stdClass();
+        $queue->hold($native, 1, function () use ($transactions): void {
+            $this->ran[] = 'alice:enabled';
+            // A listener calling back into the bundle at level 0: its event goes behind the ready work.
+            $transactions->run(static fn (): string => 'carol:created', function (string $event): void {
+                $this->ran[] = $event;
+            });
+        });
+        $queue->hold($native, 1, $this->work('bob:deleted'));
+        $queue->committed($native);
+        $queue->drain();
+        self::assertSame(['alice:enabled', 'bob:deleted', 'carol:created'], $this->ran, 'FIFO, never re-entrant (audit ZJM N1)');
+
+        $queue->defer($this->work('after'));
+        $queue->drain();
+        self::assertSame(['alice:enabled', 'bob:deleted', 'carol:created', 'after'], $this->ran, 'the guard is released');
     }
 
     public function testTheBoundaryWithoutAResolvableConnectionOnlyDrains(): void

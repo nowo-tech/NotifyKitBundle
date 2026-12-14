@@ -43,6 +43,11 @@ final class AfterCommitQueue implements ResetInterface
     #[WorkerSafe]
     private array $ready = [];
 
+    /** True while {@see drain()} runs: a nested call returns at once (FIFO order, audit ZJM N1). */
+    // @igor-ignore - set and cleared within one drain() call (finally); never carries request data.
+    #[WorkerSafe]
+    private bool $draining = false;
+
     /**
      * @param LoggerInterface|null $logger failures of after-commit work are logged here, never thrown
      */
@@ -109,14 +114,33 @@ final class AfterCommitQueue implements ResetInterface
     }
 
     /**
+     * Adds work whose unit already committed at nesting level 0 behind the ready work: the next {@see drain()} runs it
+     * in order (FIFO, also when a listener calls back into the bundle while the queue drains).
+     *
+     * @param Closure(): void $work
+     */
+    public function defer(Closure $work): void
+    {
+        $this->ready[] = $work;
+    }
+
+    /**
      * Runs the ready work, oldest first (work that becomes ready meanwhile runs too). Call it only where no transaction
-     * of the bundle is being committed.
+     * of the bundle connection is open. Not re-entrant: a call made by a work item while the queue drains returns at
+     * once, and the outer loop runs what was added meanwhile in FIFO order (audit ZJM N1).
      */
     public function drain(): void
     {
-        while ($this->ready !== []) {
-            $work = array_shift($this->ready);
-            $this->run($work);
+        if ($this->draining) {
+            return;
+        }
+        $this->draining = true;
+        try {
+            while ($this->ready !== []) {
+                $this->run(array_shift($this->ready));
+            }
+        } finally {
+            $this->draining = false;
         }
     }
 

@@ -15,7 +15,7 @@ the column *Used from* says which slice reads it. Nothing is registered while `e
 ```yaml
 nowo_notify_kit:
     enabled: false
-    doctrine: { entity_manager: default, table_prefix: 'nowo_', auto_mapping: true, mapping: xml, transaction_runner: null }
+    doctrine: { entity_manager: default, table_prefix: 'nowo_', auto_mapping: true, close_open_transaction_at_boundary: false, mapping: xml, transaction_runner: null }
     recipient: { type: user, class: null, id_field: id, resolver: null, directory: null }
     access: { checker: null, default_permission: null }   # the container refuses a type with a permission and no checker (Q-O6)
     types:                                                # merged with tagged TypeProviderInterface services and bridges
@@ -80,6 +80,7 @@ nowo_notify_kit:
 | `doctrine.entity_manager` | The entity manager (or DBAL connection) whose connection holds the tables; standard hosts get the mapping prepended there |
 | `doctrine.table_prefix` | Prefix of the tables and their index names (default `nowo_`) |
 | `doctrine.auto_mapping` | `false` for DDD hosts that register the XML mapping themselves |
+| `doctrine.close_open_transaction_at_boundary` | default `false`: the bundle's connection still inside a transaction at the end of a request / command / message is logged and left alone (tests wrapping the kernel in a transaction, a commit in `kernel.terminate`); `true` closes it, rolling the transaction back (FrankenPHP worker-mode hosts that never span a request with a transaction). See the delivery model in [USAGE.md](USAGE.md) |
 | `doctrine.mapping` | `xml` (plain domain classes, default) or `attribute` (twin record classes, same schema) |
 | `doctrine.transaction_runner` | A `Nowo\TransactionContract\TransactionRunnerInterface` service for the bundle writes (e.g. a retrying adapter); it must work on the bundle connection and flush no EntityManager. `null` = one attempt per write (`nowo-tech/transaction-doctrine`) |
 | `recipient.class` / `id_field` / `type` | The default Doctrine `RecipientResolverInterface` (none is registered without `class` or `resolver`) |

@@ -24,8 +24,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   connection, for rows that were never committed. The fix for after-commit events that ran inside the driver commit
   (audit QL-M1, since 0.1.0: they run at a safe point at nesting level 0) is unchanged and now covered by a regression
   test where a listener writes with `$connection->transactional()`, on MySQL 8.4 and PostgreSQL 16.
-- Worker mode: the boundary listener closes the bundle's connection (with a warning) when it is still inside a
-  transaction at the end of a request, command or message, so the next one starts at nesting level 0 (audit ZJM-2).
+- The bundle's connection still inside a transaction at the end of a request, command or message is logged as a
+  warning; its after-commit events wait for a later boundary instead of being dropped (audit ZJM-2 / N2).
+- `AfterCommitQueue::drain()` is no longer re-entrant: a listener that calls `notify()` while events are delivered no
+  longer delivers the rest first; events arrive in commit order (audit ZJM N1).
+
+### Added
+
+- `doctrine.close_open_transaction_at_boundary` (default `false`): close the bundle's connection, rolling its
+  transaction back, when it is still inside a transaction at a request / command / message boundary (FrankenPHP
+  worker mode).
+- Service `nowo_notify_kit.after_commit` (`AfterCommitQueueResetListener::drain()`): delivers committed events now
+  when the connection is at nesting level 0, for daemons without a request / console / Messenger boundary. The
+  delivery model is documented in USAGE.md.
 
 ## [0.5.0] - 2026-12-13
 

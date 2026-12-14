@@ -6,7 +6,10 @@ namespace Nowo\NotifyKitBundle\Tests\Integration\Database;
 
 use Composer\InstalledVersions;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Tools\DsnParser;
 use LogicException;
 use Nowo\NotifyKitBundle\Contract\ContextRef;
 use Nowo\NotifyKitBundle\Contract\Event\NotificationReadEvent;
@@ -28,6 +31,7 @@ use Nowo\NotifyKitBundle\Domain\Notification;
 use Nowo\NotifyKitBundle\Domain\NotificationStoreInterface;
 use Nowo\NotifyKitBundle\Infrastructure\Persistence\AfterCommitQueue;
 use Nowo\NotifyKitBundle\Infrastructure\Persistence\AfterCommitQueueResetListener;
+use Nowo\NotifyKitBundle\Infrastructure\Persistence\NotifyKitTransactions;
 use Nowo\NotifyKitBundle\Tests\Fixtures\Ddd\Member;
 use Nowo\NotifyKitBundle\Tests\Fixtures\FlushSpy;
 use Nowo\NotifyKitBundle\Tests\Fixtures\RecordingListener;
@@ -45,6 +49,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Throwable;
 
 use function array_map;
+use function is_numeric;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
@@ -443,32 +448,45 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
     }
 
     /**
-     * Audit ZJM-4: a driver commit that fails (a PostgreSQL deferred unique constraint) drops the held event; it never
-     * shows up with a later transaction of the same connection.
+     * Audit ZJM-4: a driver commit that fails drops the held event; it never shows up with a later transaction of the
+     * same connection. PostgreSQL: a deferred unique constraint; MySQL / MariaDB: the connection is killed before the
+     * commit (lost connection). SQLite has neither in this setup.
      */
     public function testAFailedCommitLeavesNoPhantomEvent(): void
     {
         $this->boot();
         $connection = $this->connection();
-        if (!$connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
-            self::markTestSkipped('Deferred constraints: PostgreSQL only.');
+        $platform   = $connection->getDatabasePlatform();
+        if (!$platform instanceof PostgreSQLPlatform && !$platform instanceof AbstractMySQLPlatform) {
+            self::markTestSkipped('A failing COMMIT needs a server database (PostgreSQL deferred constraint, MySQL KILL).');
         }
-        $connection->executeStatement('DROP TABLE IF EXISTS zjm_defer');
-        $connection->executeStatement('CREATE TABLE zjm_defer (id INT NOT NULL, CONSTRAINT zjm_defer_u UNIQUE (id) DEFERRABLE INITIALLY DEFERRED)');
+        if ($platform instanceof PostgreSQLPlatform) {
+            $connection->executeStatement('DROP TABLE IF EXISTS zjm_defer');
+            $connection->executeStatement('CREATE TABLE zjm_defer (id INT NOT NULL, CONSTRAINT zjm_defer_u UNIQUE (id) DEFERRABLE INITIALLY DEFERRED)');
+        }
+        $session = $connection->fetchOne($platform instanceof PostgreSQLPlatform ? 'SELECT pg_backend_pid()' : 'SELECT CONNECTION_ID()');
 
         $connection->beginTransaction();
-        $connection->executeStatement('INSERT INTO zjm_defer (id) VALUES (1), (1)');
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('a')], null, null, 'invite:1', '/a'));
+        if ($platform instanceof PostgreSQLPlatform) {
+            $connection->executeStatement('INSERT INTO zjm_defer (id) VALUES (1), (1)');
+        } else {
+            $killer = DriverManager::getConnection((new DsnParser(['mysql' => 'pdo_mysql']))->parse(Host::databaseUrl()));
+            $killer->executeStatement('KILL ' . (is_numeric($session) ? (int) $session : 0));
+            $killer->close();
+        }
         $failure = null;
         try {
             $connection->commit();
         } catch (Throwable $exception) {
-            // DBAL 4: UniqueConstraintViolationException; DBAL 3 rethrows the driver exception of the commit as is.
+            // DBAL 4 converts the driver exception; DBAL 3 rethrows the driver exception of the commit as is.
             $failure = $exception;
         }
-        self::assertNotNull($failure, 'the deferred constraint fails the commit');
-        self::assertStringContainsString('23505', $failure->getMessage());
+        self::assertNotNull($failure, 'the commit fails');
         self::assertSame(0, $connection->getTransactionNestingLevel());
+        if (!$platform instanceof PostgreSQLPlatform) {
+            $connection->close(); // the host reconnects after a lost connection
+        }
 
         $connection->beginTransaction();
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('b')], null, null, 'invite:2', '/b'));
@@ -477,20 +495,44 @@ abstract class CoreFunctionalTestCase extends KernelTestCase
         $recorded = $this->listener()->of(NotificationRecordedEvent::class);
         self::assertSame(['b'], array_map(static fn (NotificationRecordedEvent $e): string => $e->recipient->id, $recorded), 'no phantom event of the failed transaction');
         self::assertSame(['b'], $this->column('SELECT recipient_id FROM %s ORDER BY recipient_id'));
-        $connection->executeStatement('DROP TABLE zjm_defer');
+        if ($platform instanceof PostgreSQLPlatform) {
+            $connection->executeStatement('DROP TABLE zjm_defer');
+        }
     }
 
     /**
-     * Audit ZJM-2: a connection still inside a transaction at the end of the request is closed (worker mode), so the
-     * next request starts at level 0 and nothing of the open transaction is kept.
+     * Audit ZJM-2 / N2, default: a connection still inside a transaction at the end of the request is only reported;
+     * the host's transaction (a test wrapping the kernel, a commit in `kernel.terminate`) keeps working and its events
+     * run at the boundary after its commit.
      */
-    public function testTheBoundaryClosesAConnectionLeftInsideATransaction(): void
+    public function testTheBoundaryLeavesAnOpenTransactionAloneByDefault(): void
     {
         $this->boot();
         $connection = $this->connection();
         $connection->beginTransaction();
         $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('a')], null, null, 'invite:1', '/a'));
         $this->boundary()->onBoundary();
+        self::assertSame(1, $connection->getTransactionNestingLevel(), 'not closed');
+        self::assertSame([], $this->listener()->events);
+        self::assertFalse($this->boundary()->drain(), 'nothing runs inside the transaction');
+        $connection->commit();
+        $this->boundary()->onBoundary();
+        self::assertCount(1, $this->listener()->of(NotificationRecordedEvent::class), 'the host commit after the first boundary is announced');
+        self::assertSame(['a'], $this->column('SELECT recipient_id FROM %s ORDER BY recipient_id'));
+    }
+
+    /**
+     * Audit ZJM-2 / N2, `doctrine.close_open_transaction_at_boundary: true` (worker mode): the connection is closed, so
+     * the next request starts at level 0 and nothing of the open transaction is kept.
+     */
+    public function testTheBoundaryClosesAnOpenTransactionWhenConfigured(): void
+    {
+        $this->boot();
+        $connection = $this->connection();
+        $boundary   = new AfterCommitQueueResetListener($this->queue(), $this->privateService('nowo_notify_kit.transactions', NotifyKitTransactions::class), null, true);
+        $connection->beginTransaction();
+        $this->notifier()->notify(new NotificationRequest('invitation_accepted', [$this->r('a')], null, null, 'invite:1', '/a'));
+        $boundary->onBoundary();
         self::assertSame(0, $connection->getTransactionNestingLevel());
         self::assertSame([], $this->listener()->events, 'never committed: dropped');
         self::assertSame([], $this->column('SELECT recipient_id FROM %s ORDER BY recipient_id'));

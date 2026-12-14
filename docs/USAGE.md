@@ -401,6 +401,29 @@ next call at level 0, or the request / command / message boundary at the latest,
 `kernel.terminate` after the main `finish_request` gets its events at `kernel.terminate`; long console batches hold
 them until `console.terminate` unless the bundle is called again at level 0.
 
+**Delivery of events (audit ZJM).** A write made outside a transaction announces its events (and the realtime badge) when the call returns.
+A write that joined your transaction on the same connection holds them until your outermost commit; a rollback (or a
+rollback to a savepoint that contains the call) or a failed commit drops them. They never run inside your `commit()`: they run once the connection is back at
+transaction nesting level 0, in order (first committed, first delivered), at the first of
+
+- the bundle's next call on that connection at level 0;
+- the end of the main request (`kernel.finish_request`), `kernel.terminate`, `console.terminate`, or Messenger's
+  `WorkerMessageHandledEvent` / `WorkerMessageFailedEvent` (so for a Messenger handler they arrive after the message
+  is acknowledged);
+- your own call to `AfterCommitQueueResetListener->drain()` (service ``nowo_notify_kit.after_commit``), which runs them now when the connection is at level 0
+  and returns `false` otherwise. Long-running daemons and loops without one of those boundaries call it after their
+  commit.
+
+Held events live in memory only: they are lost when the process ends before that point (`exit()`, a fatal error,
+SIGKILL, an out-of-memory kill). A listener that must never miss a change reads the bundle's tables instead (or
+writes an outbox row in the same transaction).
+
+If the connection is still inside a transaction at a boundary, a warning is logged and the queue waits for a later
+boundary. Set `doctrine.close_open_transaction_at_boundary: true` to close the connection there instead (the open
+transaction is rolled back and its events dropped): meant for FrankenPHP worker-mode hosts that never keep a
+transaction open across a request; leave it off when tests wrap the kernel in a transaction, a `kernel.terminate`
+listener commits, or a console application or a Messenger worker runs inside a transaction.
+
 
 Every service is stateless except the after-commit queue, which holds the events of a transaction that joined a host
 transaction and is cleared at every request, command and message boundary (and on `kernel.reset`). See
