@@ -18,6 +18,9 @@ final readonly class ConfiguredNotifyKitConfigProvider implements NotifyKitConfi
 {
     private NotifyKitConfig $config;
 
+    /**
+     * Builds the empty override once.
+     */
     public function __construct()
     {
         $this->config = new NotifyKitConfig();
