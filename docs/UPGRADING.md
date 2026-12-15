@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 0.7.0](#to-070)
 - [To 0.6.0](#to-060)
 - [To 0.5.0](#to-050)
 - [To 0.4.0](#to-040)
@@ -15,6 +16,24 @@
 - [To 0.1.0](#to-010)
 
 ## Unreleased
+
+## To 0.7.0
+
+From **0.6.0**: nothing to do. The new `runtime_settings.source` defaults to `config`, the 0.6 behaviour.
+
+To serve the inbox page size, the bell length and a longer read-row retention from the database:
+
+```bash
+composer require nowo-tech/instance-settings-bundle:^1.25
+```
+
+```yaml
+nowo_notify_kit:
+    runtime_settings:
+        source: instance_settings
+```
+
+Leave a field of the `notify_kit` settings section empty to keep the configuration. The stored age is only a floor: the effective age of the read rows retention deletes is `max(stored, retention.read_days)`. Every other setting stays in the configuration (see [Runtime settings](CONFIGURATION.md#runtime-settings-req-runtime-004)). A host with its own store aliases `Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface` to its service instead. The existing `settings_provider` key stays reserved and unused.
 
 ## To 0.6.0
 

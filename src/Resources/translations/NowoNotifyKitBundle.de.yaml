@@ -98,3 +98,10 @@ notify:
         mail: "E-Mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Notify-Kit-Einstellungen"
+        intro: "Wie viele Benachrichtigungen die Posteingangsseite und das Glockenpanel zeigen und wie viele Tage gelesene Benachrichtigungen mindestens behalten werden. Leeres Feld = Konfiguration des Bundles."
+        page_size: "Seitengröße des Posteingangs (1-200)"
+        menu_limit: "Länge des Glockenpanels (1-100)"
+        read_days: "Gelesene Benachrichtigungen mindestens behalten (Tage, 1-3650; verkürzt nie die konfigurierte Aufbewahrung)"

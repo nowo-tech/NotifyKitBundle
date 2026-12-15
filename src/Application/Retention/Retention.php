@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Nowo\NotifyKitBundle\Application\UnitOfWorkInterface;
 use Nowo\NotifyKitBundle\Contract\Message\PruneNotificationsMessage;
+use Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface;
 use Nowo\NotifyKitBundle\Domain\NotificationStoreInterface;
 use Psr\Clock\ClockInterface;
 
@@ -28,6 +29,8 @@ final readonly class Retention
      * @param int $keepPerRecipient `retention.keep_per_recipient`
      * @param int $batchSize `retention.batch_size`
      * @param int $maxSeconds `messenger.max_seconds`
+     * @param NotifyKitConfigProviderInterface|null $settings 0.7 (REQ-RUNTIME-004): asked on every run for a longer read-row
+     *                                                        age; null = `retention.read_days` only
      */
     public function __construct(
         private NotificationStoreInterface $store,
@@ -37,6 +40,7 @@ final readonly class Retention
         private int $batchSize = 500,
         private int $maxSeconds = 50,
         private ?ClockInterface $clock = null,
+        private ?NotifyKitConfigProviderInterface $settings = null,
     ) {
     }
 
@@ -53,7 +57,9 @@ final readonly class Retention
         $dedupe   = 0;
 
         if ($phase !== PruneNotificationsMessage::PHASE_TRIM && $phase !== PruneNotificationsMessage::PHASE_DEDUPE) {
-            $cutoff = new DateTimeImmutable('@' . ($now->getTimestamp() - $this->readDays * 86400));
+            // A stored age can only lengthen the retention: max(stored, configured).
+            $readDays = $this->settings?->current()->effectiveReadDays($this->readDays) ?? $this->readDays;
+            $cutoff   = new DateTimeImmutable('@' . ($now->getTimestamp() - $readDays * 86400));
             do {
                 $deleted = $this->transactions->run(fn (): int => $this->store->deleteReadBefore($cutoff, $this->batchSize));
                 $read += $deleted;

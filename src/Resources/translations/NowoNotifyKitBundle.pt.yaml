@@ -98,3 +98,10 @@ notify:
         mail: "E-mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Definições do Notify Kit"
+        intro: "Quantas notificações mostram a página da caixa de entrada e o painel do sino, e os dias mínimos de conservação das notificações lidas. Deixe vazio para usar a configuração do bundle."
+        page_size: "Tamanho da página da caixa de entrada (1-200)"
+        menu_limit: "Comprimento do painel do sino (1-100)"
+        read_days: "Manter notificações lidas pelo menos (dias, 1-3650; nunca encurta a retenção configurada)"

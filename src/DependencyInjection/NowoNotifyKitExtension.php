@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Nowo\NotifyKitBundle\DependencyInjection;
 
 use LogicException;
+use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
+use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\NotifyKitBundle\Application\Audit\AuditTrailInterface;
 use Nowo\NotifyKitBundle\Application\Audit\NullAuditTrail;
 use Nowo\NotifyKitBundle\Application\Default\NoContextProvider;
@@ -16,6 +18,7 @@ use Nowo\NotifyKitBundle\Application\Preferences\Preferences;
 use Nowo\NotifyKitBundle\Application\Realtime\RealtimeTopics;
 use Nowo\NotifyKitBundle\Application\Realtime\UnreadBadge;
 use Nowo\NotifyKitBundle\Application\Retention\Retention;
+use Nowo\NotifyKitBundle\Application\Settings\ConfiguredNotifyKitConfigProvider;
 use Nowo\NotifyKitBundle\Application\TypeRegistry;
 use Nowo\NotifyKitBundle\Application\UnitOfWorkInterface;
 use Nowo\NotifyKitBundle\Application\Visibility\VisibilityResolver;
@@ -30,6 +33,7 @@ use Nowo\NotifyKitBundle\Contract\RecipientResolverInterface;
 use Nowo\NotifyKitBundle\Contract\Security\InboxAccessCheckerInterface;
 use Nowo\NotifyKitBundle\Contract\Security\OperatorAccessCheckerInterface;
 use Nowo\NotifyKitBundle\Contract\Security\PreferencesAccessCheckerInterface;
+use Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface;
 use Nowo\NotifyKitBundle\Contract\TypeProviderInterface;
 use Nowo\NotifyKitBundle\Contract\TypeRegistryInterface;
 use Nowo\NotifyKitBundle\Domain\NotificationIdGeneratorInterface;
@@ -50,6 +54,8 @@ use Nowo\NotifyKitBundle\Infrastructure\Realtime\MercureRealtimePublisher;
 use Nowo\NotifyKitBundle\Infrastructure\Realtime\MercureSubscription;
 use Nowo\NotifyKitBundle\Infrastructure\Recipient\DoctrineRecipientResolver;
 use Nowo\NotifyKitBundle\Infrastructure\Schema\SchemaChecker;
+use Nowo\NotifyKitBundle\Infrastructure\Settings\InstanceSettingsNotifyKitConfigProvider;
+use Nowo\NotifyKitBundle\Infrastructure\Settings\NotifyKitRuntimeSettingsSection;
 use Nowo\NotifyKitBundle\NowoNotifyKitBundle;
 use Nowo\NotifyKitBundle\Presentation\Controller\InboxController;
 use Nowo\NotifyKitBundle\Presentation\Controller\OperatorController;
@@ -65,6 +71,7 @@ use Nowo\NotifyKitBundle\Presentation\Twig\BellRenderer;
 use Nowo\NotifyKitBundle\Presentation\Twig\NotifyKitTwigExtension;
 use Nowo\NotifyKitBundle\Presentation\View\PreferencePages;
 use Nowo\NotifyKitBundle\Presentation\View\RelativeTime;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -120,6 +127,14 @@ final class NowoNotifyKitExtension extends Extension implements PrependExtension
 
     /** FormKit profile of the bundle forms (`nowo_form_kit.profiles.notify_kit`). */
     public const FORM_PROFILE = 'notify_kit';
+
+    /**
+     * @param string $instanceSettingsInterface InstanceSettings interface to probe (tests pass another one)
+     */
+    public function __construct(
+        private readonly string $instanceSettingsInterface = InstanceSettingsInterface::class,
+    ) {
+    }
 
     /**
      * The extension alias, `nowo_notify_kit`.
@@ -181,10 +196,36 @@ final class NowoNotifyKitExtension extends Extension implements PrependExtension
             return;
         }
 
+        /** @var array{source: string} $runtimeSettings */
+        $runtimeSettings = $config['runtime_settings'];
+        $this->registerConfigProvider($container, $runtimeSettings['source']);
         $this->registerCore($container, $config);
         if ($webUi || $adminUi) {
             $this->registerWebUi($container, $config, $webUi, $adminUi);
         }
+    }
+
+    /**
+     * 0.7 (REQ-RUNTIME-004): the settings port. {@see ConfiguredNotifyKitConfigProvider} overrides nothing; with
+     * `runtime_settings.source: instance_settings` the Instance Settings provider and its `notify_kit` section are
+     * registered instead. The alias is set here, so a host alias in its own services wins.
+     */
+    private function registerConfigProvider(ContainerBuilder $container, string $source): void
+    {
+        $container->setDefinition(ConfiguredNotifyKitConfigProvider::class, new Definition(ConfiguredNotifyKitConfigProvider::class));
+        $default = ConfiguredNotifyKitConfigProvider::class;
+        if ($source === 'instance_settings') {
+            if (!interface_exists($this->instanceSettingsInterface)) {
+                throw new InvalidConfigurationException('nowo_notify_kit.runtime_settings.source is "instance_settings", but nowo-tech/instance-settings-bundle is not installed. Install and enable it, or use source "config".');
+            }
+            $container->setDefinition(InstanceSettingsNotifyKitConfigProvider::class, new Definition(InstanceSettingsNotifyKitConfigProvider::class, [
+                new Reference(InstanceSettingsInterface::class),
+                new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            ]));
+            $container->setDefinition(NotifyKitRuntimeSettingsSection::class, (new Definition(NotifyKitRuntimeSettingsSection::class))->addTag(NowoInstanceSettingsBundle::SECTION_TAG));
+            $default = InstanceSettingsNotifyKitConfigProvider::class;
+        }
+        $container->setAlias(NotifyKitConfigProviderInterface::class, $default)->setPublic(true);
     }
 
     /**
@@ -309,6 +350,7 @@ final class NowoNotifyKitExtension extends Extension implements PrependExtension
 
         $container->register(Retention::class, Retention::class)->setArguments([
             $store, $transactions, $retention['read_days'], $retention['keep_per_recipient'], $retention['batch_size'], $config['messenger']['max_seconds'], $clock,
+            '$settings' => new Reference(NotifyKitConfigProviderInterface::class),
         ]);
         if ($messenger) {
             $container->register(PruneNotificationsHandler::class, PruneNotificationsHandler::class)
@@ -417,6 +459,7 @@ final class NowoNotifyKitExtension extends Extension implements PrependExtension
                     new Reference(InboxAccessCheckerInterface::class), new Reference(NotificationTitles::class), new Reference(RelativeTime::class),
                     new Reference('form.factory'), new Reference('twig'), new Reference('router'), new Reference('security.csrf.token_manager'), $clock,
                     $config['inbox']['menu_limit'], $config['inbox']['page_size'], $web['layout_template'], $web['templates']['inbox'], $web['templates']['menu'],
+                    '$settings' => new Reference(NotifyKitConfigProviderInterface::class),
                 ]);
             $container->register(BellRenderer::class, BellRenderer::class)
                 ->addTag('twig.runtime')

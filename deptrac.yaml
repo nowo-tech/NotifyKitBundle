@@ -68,6 +68,11 @@ deptrac:
       collectors:
         - type: classLike
           value: '^Nowo\\AuditKitBundle\\'
+    # Optional settings store (REQ-RUNTIME-004): the Instance Settings provider and section only.
+    - name: InstanceSettings
+      collectors:
+        - type: classLike
+          value: '^Nowo\\InstanceSettingsBundle\\'
     - name: Igor
       collectors:
         - type: classLike
@@ -90,6 +95,7 @@ deptrac:
       - Doctrine
       - Twig
       - NowoBundles
+      - InstanceSettings
       - Igor
     DependencyInjection:
       - Domain
@@ -105,6 +111,7 @@ deptrac:
       - Twig
       - NowoBundles
       - AuditKit
+      - InstanceSettings
       - Igor
     Bridge:
       - Domain

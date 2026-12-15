@@ -98,3 +98,10 @@ notify:
         mail: "E-mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Notify Kit settings"
+        intro: "How many notifications the inbox page and the bell panel show, and how many days read notifications are kept at least. Leave a field empty to use the bundle configuration."
+        page_size: "Inbox page size (1-200)"
+        menu_limit: "Bell panel length (1-100)"
+        read_days: "Keep read notifications at least (days, 1-3650; never shortens the configured retention)"

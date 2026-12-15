@@ -98,3 +98,10 @@ notify:
         mail: "E-mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Impostazioni Notify Kit"
+        intro: "Quante notifiche mostrano la pagina della posta in arrivo e il pannello della campanella, e i giorni minimi di conservazione delle notifiche lette. Lascia vuoto per usare la configurazione del bundle."
+        page_size: "Dimensione pagina della posta in arrivo (1-200)"
+        menu_limit: "Lunghezza del pannello della campanella (1-100)"
+        read_days: "Conserva le notifiche lette almeno (giorni, 1-3650; non accorcia mai la conservazione configurata)"

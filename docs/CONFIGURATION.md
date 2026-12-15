@@ -7,6 +7,7 @@ the column *Used from* says which slice reads it. Nothing is registered while `e
 ## Table of contents
 
 - [Full reference](#full-reference)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 - [Container parameters](#container-parameters)
 - [Validation rules](#validation-rules)
 
@@ -121,6 +122,142 @@ nowo_notify_kit:
 | `web_ui.security.preferences_access_checker` | Your `PreferencesAccessCheckerInterface` service (REQ-UI-002) |
 | `bridges.audit_kit` | `auto` (default): record `notify.preferences_changed` and `notify.retention_run` in AuditKit's action log when it is on **and** `nowo_audit_kit.action_log.flush_mode` is `isolated` (otherwise off, with a container log line: the bundle never flushes your entity manager); `true`: refuse to build without it or in another flush mode; `false`: never |
 | `fan_out.max_recipients` | Also caps `NotificationRequest::$involved` (audit QL-I3) |
+
+## Runtime settings (REQ-RUNTIME-004)
+
+Since 0.7 the inbox page size, the bell panel length and the age of the read rows retention deletes are served by one
+port, `Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface::current(): NotifyKitConfig`.
+`InboxController` and `Retention` ask it on every use, never when the container is built, so a value saved in the
+database applies to the next request or retention run without a cache clear or a worker restart (FrankenPHP worker
+mode, no kernel reset). `NotifyKitConfig` validates every value: a provider is never trusted. The same list is exposed
+in code as `NotifyKitSettings::SETTINGS` / `settings()`, and `NotifyKitSettings::runtimeKeys()` lists the keys the port
+serves; a test keeps the table below in step with the configuration tree (every key is listed).
+
+`runtime_settings.source` (env-only, default `config`) selects the default provider: `config` overrides nothing (the
+0.6 behaviour), `instance_settings` serves the `notify_kit` section of `nowo-tech/instance-settings-bundle` (`^1.25`).
+The build fails when `instance_settings` is chosen and that bundle is absent. A host can also alias the port to its own
+provider. `settings_provider` stays reserved and unused.
+
+**Classification (REQ-RUNTIME-004 rule 6).** Only a plain display or business value is DB-capable. Everything else is
+env-only, read when the container is built and never from the database: security controls, limits, caps that delete
+data, compile-time wiring, UI classes and templates, and the settings of the stages that are not shipped yet.
+
+### Served by the port (may come from the database)
+
+| Key | Type and range | Default | Secret | Env-only | An invalid value |
+| --- | --- | --- | --- | --- | --- |
+| `page_size` (configuration `inbox.page_size`) | int, 1..200 | the configuration (`25`) | no | no | clamped; a stored non-integer means no override |
+| `menu_limit` (configuration `inbox.menu_limit`) | int, 1..100 | the configuration (`15`) | no | no | clamped; a stored non-integer means no override |
+| `read_days` (configuration `retention.read_days`) | int, 1..3650 days | the configuration (`90`) | no | no | clamped; a stored non-integer means no override |
+
+`read_days` is a floor: the effective age is `max(stored, retention.read_days)`. It can keep read rows longer, never
+delete them sooner. `retention.delivery_log_days` is declared but no code reads it yet, so it is not served.
+
+### Every setting
+
+`Class`: *display* (DB-capable), *wiring*, *security*, *limit*, *retention*, *reserved* or *ui*. `Env-only` = read when
+the container is built, never from the database. The bundle owns no secret and makes no outbound request.
+
+| Key | Type | Default | Secret | Env-only | Class and why |
+| --- | --- | --- | --- | --- | --- |
+| `inbox.page_size` | int | `25` | no | **no** | display / business value (DB-capable) |
+| `inbox.menu_limit` | int | `15` | no | **no** | display / business value (DB-capable) |
+| `retention.read_days` | int | `90` | no | **no** | display / business value (DB-capable) |
+| `enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.entity_manager` | string | `default` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.table_prefix` | string | `nowo_` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.auto_mapping` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.close_open_transaction_at_boundary` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.mapping` | enum | `xml` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `doctrine.transaction_runner` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `recipient.type` | string | `user` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `recipient.class` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `recipient.id_field` | string | `id` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `recipient.resolver` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `recipient.directory` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `access.checker` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `access.default_permission` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `types.*.category` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.icon` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.title_key` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.title_domain` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.permission` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `types.*.channels` | map | `[]` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.in_app_optional` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.locked_channels` | list | `[]` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.urgency` | enum | `normal` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.coalesce` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `types.*.in_matrix` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `categories.*.label` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `categories.*.group` | string | `general` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `categories.*.order` | int | `0` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `channels.in_app.enabled` | bool | `true` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.mail.enabled` | string | `auto` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.mail.from` | string | - | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.mail.template` | string | `@NowoNotifyKit/email/notification.html.twig` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.push.enabled` | string | `auto` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.push.ttl` | int | `3600` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `channels.slack.enabled` | string | `auto` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `delivery.in_app` | enum | `sync` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `delivery.channels` | enum | `async` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `delivery.transport_hint` | string | - | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `inbox.repeat_window_seconds` | int | `600` | no | yes | resource limit / timeout / throttle |
+| `realtime.mode` | enum | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `realtime.poll_seconds` | int | `60` | no | yes | resource limit / timeout / throttle |
+| `realtime.subscriber_cookie` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `realtime.publisher` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `preferences.scopes` | map | `["all", "involved"]` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `preferences.contexts.provider` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `preferences.contexts.label` | string | `notify.context.project` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `quiet_hours.default_timezone` | string | `UTC` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `quiet_hours.allow_urgent_bypass` | bool | `true` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `digest.modes` | map | `["off", "hourly", "daily"]` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `digest.default_hour` | int | `8` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `fan_out.max_recipients` | int | `1000` | no | yes | resource limit / timeout / throttle |
+| `fan_out.chunk` | int | `200` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `limits.cache_pool` | string | `cache.rate_limiter` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `limits.per_recipient_channel.limit` | int | `30` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `limits.per_recipient_channel.interval` | string | `10 minutes` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `limits.ui_writes.limit` | int | `120` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `limits.ui_writes.interval` | string | `1 minute` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `retention.keep_per_recipient` | int | `500` | no | yes | retention or cap: it deletes data, so only the read-row age is served by the port (a floor) |
+| `retention.delivery_log_days` | int | `30` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `retention.batch_size` | int | `500` | no | yes | retention or cap: it deletes data, so only the read-row age is served by the port (a floor) |
+| `links.base_url` | string | - | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `schedule.enabled` | bool | `false` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `schedule.digests` | string | `*/15 * * * *` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `schedule.retention` | string | `15 4 * * *` | no | yes | reserved: declared for a later stage and not read by any code yet; env-only until it ships (owner question) |
+| `messenger.max_seconds` | int | `50` | no | yes | resource limit / timeout / throttle |
+| `bridges.user_kit` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.chat_kit` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.api_token` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.audit_kit` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.mail_kit` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.pwa` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.slack_kit` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `bridges.brand` | string | `auto` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `web_ui.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `web_ui.path_prefix` | string | `/notifications` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `web_ui.preferences_path` | string | `/account/notifications` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `web_ui.layout_template` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.templates.bell` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.templates.menu` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.templates.inbox` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.templates.preferences` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.templates.email` | string | - | no | yes | UI value kept env-only for now (owner question) |
+| `web_ui.security.access_roles` | list | `["ROLE_USER"]` | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `web_ui.security.access_checker` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `web_ui.security.preferences_roles` | mixed | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `web_ui.security.preferences_access_checker` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `admin_ui.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `admin_ui.path_prefix` | string | `/admin/notifications` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `admin_ui.security.access_roles` | list | `["ROLE_ADMIN"]` | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `admin_ui.security.access_checker` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `admin_ui.security.allow_unauthenticated` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, who may see data, or deletes data) |
+| `api.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `api.prefix` | string | `/api` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `settings_provider` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `runtime_settings.source` | enum | `config` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
 
 ## Container parameters
 

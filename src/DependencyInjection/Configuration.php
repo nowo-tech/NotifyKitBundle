@@ -270,6 +270,7 @@ final class Configuration implements ConfigurationInterface
                 ->append(ConfigNodes::adminUi('/admin/notifications'))
                 ->append(ConfigNodes::api())
                 ->append(ConfigNodes::service('settings_provider', 'Settings provider service; null = configuration values'))
+                ->append($this->runtimeSettingsNode())
             ->end()
             ->validate()
                 ->always(
@@ -298,6 +299,27 @@ final class Configuration implements ConfigurationInterface
             ->end();
 
         return $treeBuilder;
+    }
+
+    /**
+     * 0.7 (REQ-RUNTIME-004): where the runtime settings (inbox.page_size, inbox.menu_limit, retention.read_days) come
+     * from. Env-only: compile-time wiring.
+     */
+    private function runtimeSettingsNode(): ArrayNodeDefinition
+    {
+        $node = (new TreeBuilder('runtime_settings'))->getRootNode();
+        $node
+            ->info('0.7 (REQ-RUNTIME-004): where the runtime settings (inbox.page_size, inbox.menu_limit, retention.read_days) come from. Env-only: compile-time wiring.')
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->enumNode('source')
+                    ->info('config = the bundle configuration and env, the 0.6 behaviour; instance_settings = the "notify_kit" section of nowo-tech/instance-settings-bundle over the bundle configuration. A host can also alias NotifyKitConfigProviderInterface to its own provider.')
+                    ->values(['config', 'instance_settings'])
+                    ->defaultValue('config')
+                ->end()
+            ->end();
+
+        return $node;
     }
 
     /**
