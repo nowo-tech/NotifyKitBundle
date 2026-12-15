@@ -12,6 +12,7 @@ use Nowo\NotifyKitBundle\Contract\NotificationId;
 use Nowo\NotifyKitBundle\Contract\NotificationView;
 use Nowo\NotifyKitBundle\Contract\RecipientRef;
 use Nowo\NotifyKitBundle\Contract\Security\InboxAccessCheckerInterface;
+use Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface;
 use Nowo\NotifyKitBundle\Contract\TypeRegistryInterface;
 use Nowo\NotifyKitBundle\Presentation\Form\ActionType;
 use Nowo\NotifyKitBundle\Presentation\Form\InboxFilterType;
@@ -65,6 +66,8 @@ final readonly class InboxController
      * @param string|null $layout `web_ui.layout_template`
      * @param string|null $inboxTemplate `web_ui.templates.inbox`
      * @param string|null $menuTemplate `web_ui.templates.menu`
+     * @param NotifyKitConfigProviderInterface|null $settings 0.7 (REQ-RUNTIME-004): asked on every request for the page size
+     *                                                        and the menu length; null = the configured values only
      */
     public function __construct(
         private InboxInterface $inbox,
@@ -83,6 +86,7 @@ final readonly class InboxController
         private ?string $layout = null,
         private ?string $inboxTemplate = null,
         private ?string $menuTemplate = null,
+        private ?NotifyKitConfigProviderInterface $settings = null,
     ) {
     }
 
@@ -115,7 +119,7 @@ final readonly class InboxController
             );
         }
         $after = $this->text($request->query->get('after'));
-        $page  = $this->inbox->page($recipient, $filter, $after, $this->pageSize);
+        $page  = $this->inbox->page($recipient, $filter, $after, $this->settings?->current()->effectivePageSize($this->pageSize) ?? $this->pageSize);
         $keep  = array_filter(['type' => $filter->type, 'category' => $filter->category, 'status' => $filter->status?->value], static fn (?string $value): bool => $value !== null);
         $here  = $request->getRequestUri();
         $forms = [];
@@ -145,7 +149,7 @@ final readonly class InboxController
     public function menu(Request $request): Response
     {
         $recipient = $this->recipient();
-        $page      = $this->inbox->page($recipient, InboxFilter::all(), null, $this->menuLimit);
+        $page      = $this->inbox->page($recipient, InboxFilter::all(), null, $this->settings?->current()->effectiveMenuLimit($this->menuLimit) ?? $this->menuLimit);
 
         return Responses::noStore(new Response($this->twig->render($this->menuTemplate ?? '@NowoNotifyKitBundle/bell/_menu.html.twig', [
             'rows'       => $this->rows($page->items, $request->getLocale()),

@@ -18,6 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Runtime settings through a provider port (REQ-RUNTIME-004, 0.7.0).** `Nowo\NotifyKitBundle\Contract\Settings\NotifyKitConfigProviderInterface::current(): NotifyKitConfig` serves the inbox page size (`inbox.page_size`), the bell panel length (`inbox.menu_limit`) and a longer age of the read rows retention deletes (`retention.read_days`). `InboxController` and `Retention` ask it on every use (an optional trailing constructor argument), so a stored value applies to the next request or retention run without a cache clear or a worker restart. The default `ConfiguredNotifyKitConfigProvider` overrides nothing (no change for a host that does not opt in).
+- `runtime_settings.source: config|instance_settings` (env-only). `instance_settings` registers `InstanceSettingsNotifyKitConfigProvider` and the `notify_kit` section of `nowo-tech/instance-settings-bundle` (`^1.25`, dev dependency and `suggest`, `conflict` `<1.25`); the build fails when it is chosen and the bundle is absent. A store that cannot be read falls back to the configuration and logs the exception class only.
+- `NotifyKitSettings::SETTINGS` / `settings()` declare every configuration key (key, type, default, secret, env-only, class); a test keeps the list and the table in docs/CONFIGURATION.md in step with the configuration tree. Seven translations of the section labels. Deptrac gains the `InstanceSettings` vendor layer for the provider and the section.
+
 ## [0.6.0] - 2026-12-14
 
 ### Fixed

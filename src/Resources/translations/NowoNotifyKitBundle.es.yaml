@@ -98,3 +98,10 @@ notify:
         mail: "Correo"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Ajustes de Notify Kit"
+        intro: "Cuántas notificaciones muestran la página de la bandeja y el panel de la campana, y los días mínimos que se conservan las notificaciones leídas. Deja un campo vacío para usar la configuración del bundle."
+        page_size: "Tamaño de página de la bandeja (1-200)"
+        menu_limit: "Longitud del panel de la campana (1-100)"
+        read_days: "Conservar las notificaciones leídas al menos (días, 1-3650; nunca acorta la retención configurada)"

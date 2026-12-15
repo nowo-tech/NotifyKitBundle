@@ -98,3 +98,10 @@ notify:
         mail: "E-mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Réglages Notify Kit"
+        intro: "Nombre de notifications affichées par la page de la boîte de réception et le panneau de la cloche, et durée minimale de conservation des notifications lues. Laissez vide pour utiliser la configuration du bundle."
+        page_size: "Taille de page de la boîte de réception (1-200)"
+        menu_limit: "Longueur du panneau de la cloche (1-100)"
+        read_days: "Conserver les notifications lues au moins (jours, 1-3650 ; ne raccourcit jamais la rétention configurée)"

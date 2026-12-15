@@ -76,6 +76,7 @@
         "friendsofphp/php-cs-fixer": "^3.0",
         "igor-php/igor-php": "^0.10.1 || ^0.11.0 || ^0.12.0",
         "nowo-tech/audit-kit-bundle": "^2.1",
+        "nowo-tech/instance-settings-bundle": "^1.25",
         "nowo-tech/phpstan-frankenphp": "^1.3",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.0",
@@ -94,6 +95,7 @@
         "symfony/yaml": "^7.4 || ^8.0"
     },
     "suggest": {
+        "nowo-tech/instance-settings-bundle": "^1.25: serves the runtime settings (inbox.page_size, inbox.menu_limit, retention.read_days) from the database with runtime_settings.source: instance_settings",
         "symfony/flex": "For automatic recipe installation",
         "symfony/messenger": "Retention (and, from S4, the channel fan-out) as messages on the host's async transport",
         "nowo-tech/doctrine-deadlock-retry-bundle": "A retrying TransactionRunnerInterface adapter for the bundle's writes (doctrine.transaction_runner)",
@@ -102,6 +104,7 @@
     },
     "conflict": {
         "nowo-tech/audit-kit-bundle": "<2.0",
+        "nowo-tech/instance-settings-bundle": "<1.25",
         "symfony/mercure": "<0.10"
     },
     "autoload": {

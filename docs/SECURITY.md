@@ -4,6 +4,7 @@
 
 - [Status](#status)
 - [Threat model](#threat-model)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 - [Audits](#audits)
 - [Reporting](#reporting)
 
@@ -84,6 +85,10 @@ From contract §6. Each threat names the control that answers it and the slice t
 | Personal data in events or logs | Events carry ids only, never params, URLs or rendered text | S1 |
 | Collation (audit LQ) | Recipient ids in `utf8mb4_bin`, PHP `===` re-check on list, count, export and erasure | S1 |
 | Worker-mode bleed | Per-request state in a holder cleared at the request boundary (and `ResetInterface`); N-request test with two recipients | S1, S2 |
+
+## Runtime settings (REQ-RUNTIME-004)
+
+Only three plain values can come from the database (0.7): the inbox page size (clamped 1..200), the bell panel length (clamped 1..100) and a longer age of the read rows retention deletes (clamped 1..3650 days). The stored age is a floor, `max(stored, configured)`: it can keep read rows longer, never delete them sooner, and unread rows are never deleted by age whatever is stored. Everything else is env-only and never read from the database: access checkers and roles (`access.*`, `web_ui.security.*`, `admin_ui.security.*`, a type's `permission`), the per-recipient cap and the batch size of retention, limits and throttles, compile-time wiring and the settings reserved for later stages. The bundle owns no secret and the port makes no outbound request. Every value from a provider is validated and clamped; a store that cannot be read falls back to the configuration and logs the exception class only.
 
 ## Audits
 

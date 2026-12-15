@@ -98,3 +98,10 @@ notify:
         mail: "E-mail"
         push: "Push"
         slack: "Slack"
+settings:
+    notify_kit:
+        label: "Notify Kit-instellingen"
+        intro: "Hoeveel meldingen de inboxpagina en het belpaneel tonen en minimaal hoeveel dagen gelezen meldingen bewaard blijven. Laat leeg voor de bundleconfiguratie."
+        page_size: "Paginagrootte van de inbox (1-200)"
+        menu_limit: "Lengte van het belpaneel (1-100)"
+        read_days: "Gelezen meldingen minstens bewaren (dagen, 1-3650; verkort nooit de ingestelde bewaartermijn)"
