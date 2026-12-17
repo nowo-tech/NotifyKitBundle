@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[0.7.1] - 2026-12-17](#071---2026-12-17)
 - [[0.7.0] - 2026-12-15](#070---2026-12-15)
 - [[0.6.0] - 2026-12-14](#060---2026-12-14)
 - [[0.5.0] - 2026-12-13](#050---2026-12-13)
@@ -18,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - [[0.1.0] - 2026-11-15](#010---2026-11-15)
 
 ## [Unreleased]
+
+## [0.7.1] - 2026-12-17
 
 ### Changed
 
@@ -30,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   note follows the released slices.
 - docs: CONTRACT gains a table of contents; CONFIGURATION, INSTALLATION and ROADMAP list every section (REQ-DOCS-005).
   Spec Kit: the runtime settings files of 0.7.0 are mapped (FR-SET-001, FR-SET-002; 170/170 files, REQ-SPECKIT-003).
+
+[0.7.1]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.7.1
 
 ## [0.7.0] - 2026-12-15
 
@@ -320,5 +325,5 @@ New setting and service, hence 0.6.0 (no breaking change).
   every MySQL dedupe claim look successful, so a duplicate notice can get through (fails open: no leak). Leave it off on
   that connection.
 
-[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/nowo-tech/NotifyKitBundle/compare/v0.7.1...HEAD
 [0.1.0]: https://github.com/nowo-tech/NotifyKitBundle/releases/tag/v0.1.0
