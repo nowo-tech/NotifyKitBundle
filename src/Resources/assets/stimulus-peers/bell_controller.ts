@@ -9,10 +9,12 @@ import { NotifyKitBell } from '../src/bell';
 export default class extends Controller<HTMLElement> {
   private bell: NotifyKitBell | null = null;
 
+  /** Binds the bell to the controller element. */
   override connect(): void {
     this.bell = NotifyKitBell.attach(this.element);
   }
 
+  /** Stops the bell's listeners, stream and timer. */
   override disconnect(): void {
     this.bell?.destroy();
     this.bell = null;

@@ -46,7 +46,12 @@ export class NotifyKitBell {
   private streamErrors = 0;
   private readonly cleanups: Array<() => void> = [];
 
-  /** Binds $element once and returns its bell. */
+  /**
+   * Binds $element once and returns its bell.
+   *
+   * @param element The `[data-nowo-notify-kit-bell]` <details> element.
+   * @returns The bell bound to that element.
+   */
   static attach(element: HTMLElement): NotifyKitBell {
     const existing = bound.get(element);
     if (existing) {
@@ -58,6 +63,11 @@ export class NotifyKitBell {
     return bell;
   }
 
+  /**
+   * Reads the bell parts and starts the listeners and the realtime source.
+   *
+   * @param root The <details> element of the bell.
+   */
   private constructor(root: HTMLDetailsElement) {
     this.root = root;
     this.panel = root.querySelector<HTMLElement>('[data-nowo-notify-kit-panel]');
@@ -89,7 +99,11 @@ export class NotifyKitBell {
     bound.delete(this.root);
   }
 
-  /** Shows $count on the badge, in the button's (visually hidden) name and, when it changed, in the live region. */
+  /**
+   * Shows $count on the badge, in the button's (visually hidden) name and, when it changed, in the live region.
+   *
+   * @param count The unread count (negative or fractional values are clamped).
+   */
   setCount(count: number): void {
     const value = Math.max(0, Math.trunc(count));
     const changed = value !== this.unread;
@@ -107,7 +121,11 @@ export class NotifyKitBell {
     }
   }
 
-  /** Loads (or reloads) the menu fragment into the panel. */
+  /**
+   * Loads (or reloads) the menu fragment into the panel.
+   *
+   * @returns Resolves once the fragment (or the error message) is in the panel.
+   */
   load(): Promise<void> {
     if (this.loading) {
       return this.loading;
@@ -154,7 +172,13 @@ export class NotifyKitBell {
     return this.loading;
   }
 
-  /** Marks the row $id read (true) or unread (false); resolves with whether the server accepted it. */
+  /**
+   * Marks the row $id read (true) or unread (false); resolves with whether the server accepted it.
+   *
+   * @param id The notification id.
+   * @param read True to mark it read, false to mark it unread.
+   * @returns Whether the server accepted the change.
+   */
   mark(id: string, read: boolean): Promise<boolean> {
     const template = read ? this.root.dataset.readUrl : this.root.dataset.unreadUrl;
     const placeholder = this.root.dataset.idPlaceholder ?? '';
@@ -175,7 +199,11 @@ export class NotifyKitBell {
     });
   }
 
-  /** *Mark all as read*. */
+  /**
+   * *Mark all as read*.
+   *
+   * @returns Whether the server accepted the change.
+   */
   markAll(): Promise<boolean> {
     const url = this.root.dataset.readAllUrl;
     if (!url) {
@@ -193,7 +221,11 @@ export class NotifyKitBell {
     });
   }
 
-  /** One poll of the count (`If-None-Match`); skipped while the tab is hidden. */
+  /**
+   * One poll of the count (`If-None-Match`); skipped while the tab is hidden.
+   *
+   * @returns Resolves once the poll answered (or failed).
+   */
   poll(): Promise<void> {
     const url = this.root.dataset.countUrl;
     if (!url || document.visibilityState === 'hidden') {
@@ -217,12 +249,18 @@ export class NotifyKitBell {
       .catch(() => undefined);
   }
 
+  /** Loads the menu when the panel opens for the first time or after the count changed. */
   private onToggle(): void {
     if (this.root.open && (!this.loaded || this.stale)) {
       void this.load();
     }
   }
 
+  /**
+   * Handles the panel actions: mark all read, toggle one row, open one row.
+   *
+   * @param event The click inside the panel.
+   */
   private onClick(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const action = target?.closest<HTMLElement>('[data-action]');
@@ -248,6 +286,14 @@ export class NotifyKitBell {
     }
   }
 
+  /**
+   * Marks an unread row read before following its link (waits at most {@link OPEN_WAIT_MS}).
+   *
+   * @param event The click on the link.
+   * @param link The link element.
+   * @param item The row of the link.
+   * @param id The notification id of the row.
+   */
   private open(event: MouseEvent, link: HTMLElement, item: HTMLElement | null | undefined, id: string | undefined): void {
     const href = link.getAttribute('href');
     if (!id || item?.dataset.unread !== '1' || !href) {
@@ -263,6 +309,11 @@ export class NotifyKitBell {
     void Promise.race([this.mark(id, true), wait]).finally(() => window.location.assign(href));
   }
 
+  /**
+   * Closes the open panel on Escape and gives the focus back to the button.
+   *
+   * @param event The key event.
+   */
   private onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.root.open) {
       this.root.open = false;
@@ -270,12 +321,22 @@ export class NotifyKitBell {
     }
   }
 
+  /**
+   * Closes the open panel on a click outside the bell.
+   *
+   * @param event The document click.
+   */
   private onOutside(event: Event): void {
     if (this.root.open && event.target instanceof Node && !this.root.contains(event.target)) {
       this.root.open = false;
     }
   }
 
+  /**
+   * Applies a new unread count from the realtime source, a host event or a poll.
+   *
+   * @param unread The unread count (anything else is ignored).
+   */
   private onUpdated(unread: unknown): void {
     if (typeof unread !== 'number' || !Number.isFinite(unread)) {
       return;
@@ -289,6 +350,7 @@ export class NotifyKitBell {
     this.setCount(unread);
   }
 
+  /** Starts the configured realtime source: Mercure stream, poll, or none. */
   private startRealtime(): void {
     const mode = this.root.dataset.realtime;
     const hub = this.root.dataset.hubUrl;
@@ -339,15 +401,22 @@ export class NotifyKitBell {
     void this.poll();
   }
 
+  /** Polls the count on a timer, paused while the tab is hidden. */
   private startPolling(): void {
     this.listen(document, 'visibilitychange', () => this.onVisibility());
     this.schedule();
   }
 
+  /**
+   * The poll interval.
+   *
+   * @returns Milliseconds, at least {@link MIN_POLL_SECONDS} seconds.
+   */
   private interval(): number {
     return Math.max(MIN_POLL_SECONDS, Number.parseInt(this.root.dataset.pollSeconds ?? '60', 10) || 60) * 1000;
   }
 
+  /** Schedules the next poll. */
   private schedule(): void {
     this.stopPoll();
     this.timer = setTimeout(() => {
@@ -355,6 +424,7 @@ export class NotifyKitBell {
     }, this.interval());
   }
 
+  /** Stops polling while the tab is hidden; polls at once on return when the interval elapsed. */
   private onVisibility(): void {
     if (document.visibilityState === 'hidden') {
       this.stopPoll();
@@ -368,6 +438,7 @@ export class NotifyKitBell {
     }
   }
 
+  /** Clears the pending poll timer. */
   private stopPoll(): void {
     if (this.timer !== null) {
       clearTimeout(this.timer);
@@ -375,6 +446,12 @@ export class NotifyKitBell {
     }
   }
 
+  /**
+   * Posts a CSRF-protected action and applies the returned unread count.
+   *
+   * @param url The action URL.
+   * @returns The JSON answer, or null when the request failed.
+   */
   private post(url: string): Promise<JsonAnswer | null> {
     return fetch(url, {
       method: 'POST',
@@ -392,6 +469,12 @@ export class NotifyKitBell {
       .catch(() => null);
   }
 
+  /**
+   * Finds the row of a notification in the panel.
+   *
+   * @param id The notification id.
+   * @returns The row element, or null.
+   */
   private item(id: string): HTMLElement | null {
     for (const item of this.panel?.querySelectorAll<HTMLElement>('[data-id]') ?? []) {
       if (item.dataset.id === id) {
@@ -402,6 +485,12 @@ export class NotifyKitBell {
     return null;
   }
 
+  /**
+   * Shows a row as read or unread and updates its toggle label.
+   *
+   * @param item The row element.
+   * @param unread Whether the row is unread.
+   */
   private paint(item: HTMLElement, unread: boolean): void {
     item.dataset.unread = unread ? '1' : '0';
     item.classList.toggle('is-unread', unread);
@@ -412,6 +501,13 @@ export class NotifyKitBell {
     }
   }
 
+  /**
+   * Builds a status paragraph from a translated data attribute.
+   *
+   * @param key The data attribute holding the text.
+   * @param className The CSS class of the paragraph.
+   * @returns The paragraph element.
+   */
   private message(key: 'loadingLabel' | 'errorLabel', className: string): HTMLElement {
     const paragraph = document.createElement('p');
     paragraph.className = className;
@@ -420,6 +516,13 @@ export class NotifyKitBell {
     return paragraph;
   }
 
+  /**
+   * Adds a listener that destroy() removes.
+   *
+   * @param target The event target (nothing happens when null).
+   * @param type The event type.
+   * @param handler The listener.
+   */
   private listen(target: EventTarget | null, type: string, handler: (event: Event) => void): void {
     if (!target) {
       return;
@@ -429,7 +532,12 @@ export class NotifyKitBell {
   }
 }
 
-/** Binds every bell under $scope. */
+/**
+ * Binds every bell under $scope.
+ *
+ * @param scope The node to search (default: the document).
+ * @returns The bells bound.
+ */
 export function attachAll(scope: ParentNode = document): NotifyKitBell[] {
   return Array.from(scope.querySelectorAll<HTMLElement>('[data-nowo-notify-kit-bell]'), (element) => NotifyKitBell.attach(element));
 }

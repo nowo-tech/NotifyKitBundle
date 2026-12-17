@@ -2,9 +2,9 @@
 
 **Baseline spec**: [`spec.md`](spec.md) (S0), [`../002-s1-core-inbox/spec.md`](../002-s1-core-inbox/spec.md) (S1), [`../003-s2-access-ui/spec.md`](../003-s2-access-ui/spec.md) (S2) and [`../004-s3-preferences/spec.md`](../004-s3-preferences/spec.md) (S3)
 **Package**: `nowo-tech/notify-kit-bundle`
-**Last audited**: 2026-11-26 (S1, S2 access + UI, S3 preferences; audit: `git ls-files src | wc -l` → 164)
+**Last audited**: 2026-12-17 (S1, S2 access + UI, S3 preferences, 0.7.0 runtime settings; audit: `git ls-files src | wc -l` → 170)
 
-Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **164**.
+Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **170**.
 
 | Source file | Requirement IDs |
 | --- | --- |
@@ -24,6 +24,7 @@ Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **
 | `src/Application/Realtime/UnreadBadge.php` | FR-RT-001, FR-INBOX-002 |
 | `src/Application/Retention/Retention.php` | FR-RET-001 |
 | `src/Application/Retention/RetentionReport.php` | FR-RET-001 |
+| `src/Application/Settings/ConfiguredNotifyKitConfigProvider.php` | FR-SET-001 |
 | `src/Application/TypeRegistry.php` | FR-TYPES-001 |
 | `src/Application/UnitOfWorkInterface.php` | FR-QL-I6 |
 | `src/Application/Visibility/VisibilityResolver.php` | FR-VIS-001 |
@@ -67,6 +68,9 @@ Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **
 | `src/Contract/Security/InboxAccessCheckerInterface.php` | FR-SEC-UI-001, FR-VIS-001 |
 | `src/Contract/Security/OperatorAccessCheckerInterface.php` | FR-SEC-UI-001 |
 | `src/Contract/Security/PreferencesAccessCheckerInterface.php` | FR-SEC-UI-001, FR-HTTP-003 |
+| `src/Contract/Settings/NotifyKitConfig.php` | FR-SET-001 |
+| `src/Contract/Settings/NotifyKitConfigProviderInterface.php` | FR-SET-001 |
+| `src/Contract/Settings/NotifyKitSettings.php` | FR-SET-002 |
 | `src/Contract/SkipReason.php` | FR-EVENT-001 |
 | `src/Contract/TranslationDomain.php` | FR-I18N-001 |
 | `src/Contract/TypeDefinition.php` | FR-TYPES-001 |
@@ -114,6 +118,8 @@ Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **
 | `src/Infrastructure/Realtime/MercureSubscription.php` | FR-RT-001 |
 | `src/Infrastructure/Recipient/DoctrineRecipientResolver.php` | FR-RECIPIENT-001 |
 | `src/Infrastructure/Schema/SchemaChecker.php` | FR-DB-003 |
+| `src/Infrastructure/Settings/InstanceSettingsNotifyKitConfigProvider.php` | FR-SET-002 |
+| `src/Infrastructure/Settings/NotifyKitRuntimeSettingsSection.php` | FR-SET-002 |
 | `src/NowoNotifyKitBundle.php` | FR-BUNDLE-001 |
 | `src/Presentation/Controller/InboxController.php` | FR-INBOX-001, FR-INBOX-002, FR-UI-002, FR-HTTP-001 |
 | `src/Presentation/Controller/OperatorController.php` | FR-UI-002, FR-HTTP-001 |
@@ -173,5 +179,5 @@ Scope: every file under `src/`. Audit command: `find src -type f | wc -l` → **
 | `src/Resources/views/preferences/_notice.html.twig` | FR-UI-003 |
 | `src/Resources/views/preferences/index.html.twig` | FR-UI-003 |
 
-| Total production sources | 164 |
+| Total production sources | 170 |
 | --- | --- |

@@ -24,7 +24,7 @@ help:
 	@echo "  shell         Open shell in container"
 	@echo "  install       Install Composer dependencies"
 	@echo "  assets        Build the bell and preferences scripts (pnpm run build: src/Resources/public/js/nowo-notify-kit-*.js)"
-	@echo "  test-ts       Type check + Vitest with the 90 % coverage gate (bell and preferences scripts)"
+	@echo "  test-ts       Type check + Vitest with the 90 % coverage gate (bell and preferences scripts), then the global TS %"
 	@echo "  test          Run PHPUnit tests (starts container if needed)"
 	@echo "  test-coverage Run tests with code coverage (starts container if needed)"
 	@echo "  test-coverage-100 Run tests with coverage and fail below 100% (REQ-TEST-003 / REQ-TEST-006)"
@@ -197,10 +197,12 @@ assets:
 	pnpm install --frozen-lockfile
 	pnpm run build
 
+# REQ-TEST-009: ends with the global TS percentage (min of statements / branches / functions / lines).
 test-ts:
 	pnpm install --frozen-lockfile
 	pnpm run typecheck
-	pnpm run test:coverage
+	pnpm run test:coverage > coverage-ts.txt 2>&1; status=$$?; cat coverage-ts.txt; exit $$status
+	sh .scripts/ts-coverage-percent.sh coverage-ts.txt
 
 
 

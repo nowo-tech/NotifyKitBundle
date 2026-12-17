@@ -11,6 +11,9 @@ an **immediate** REQ-SEC-004 audit before a tag that contains them; the rest is 
 - [Owner decisions (2026-11-12)](#owner-decisions-2026-11-12)
 - [Beacon answers](#beacon-answers)
 - [S1 notes (contract deviations)](#s1-notes-contract-deviations)
+- [Audit QL (2026-11-15, PR #2) — fixed in S1](#audit-ql-2026-11-15-pr-2--fixed-in-s1)
+- [Deferred to S2 and later (audit QL)](#deferred-to-s2-and-later-audit-ql)
+- [Delta audit QL-D items (2026-11-15)](#delta-audit-ql-d-items-2026-11-15)
 - [S2 notes (contract deviations)](#s2-notes-contract-deviations)
 - [S3 notes (contract deviations)](#s3-notes-contract-deviations)
 

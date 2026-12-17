@@ -422,7 +422,13 @@ jobs:
 
       # REQ-TEST-003: Vitest thresholds (statements, branches, functions, lines >= 90 %) fail the run below the gate.
       - name: Vitest with coverage (>= 90 %)
-        run: pnpm run test:coverage
+        # shell: bash runs with pipefail, so a Vitest failure still fails the step through tee.
+        shell: bash
+        run: pnpm run test:coverage | tee coverage-ts.txt
+
+      # REQ-TEST-009: one global TS percentage (min of statements / branches / functions / lines), fails below 90 %.
+      - name: Global TS coverage
+        run: sh .scripts/ts-coverage-percent.sh coverage-ts.txt
 
       # The committed script (src/Resources/public/js) must be the build of the TypeScript source.
       - name: Check the committed script matches the build

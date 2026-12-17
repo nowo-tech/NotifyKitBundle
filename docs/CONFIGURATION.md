@@ -7,7 +7,12 @@ the column *Used from* says which slice reads it. Nothing is registered while `e
 ## Table of contents
 
 - [Full reference](#full-reference)
+  - [Keys read in S1](#keys-read-in-s1)
+  - [Keys read in S2](#keys-read-in-s2)
+  - [Keys read in S3](#keys-read-in-s3)
 - [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
+  - [Served by the port (may come from the database)](#served-by-the-port-may-come-from-the-database)
+  - [Every setting](#every-setting)
 - [Container parameters](#container-parameters)
 - [Validation rules](#validation-rules)
 

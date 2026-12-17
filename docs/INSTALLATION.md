@@ -5,7 +5,9 @@
 - [Requirements](#requirements)
 - [Install](#install)
 - [Enable the bundle](#enable-the-bundle)
+  - [Pages and bell (S2)](#pages-and-bell-s2)
 - [Database](#database)
+  - [Reference DDL](#reference-ddl)
 - [Next steps](#next-steps)
 
 ## Requirements

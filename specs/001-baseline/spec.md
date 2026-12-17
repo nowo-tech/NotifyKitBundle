@@ -65,6 +65,8 @@ and `nowo_notify_kit.config` exist.
 | FR-ID-001 | Notification ids come from `Domain\NotificationIdGeneratorInterface`: the container wires the monotonic `Infrastructure\Identity\UuidV7NotificationIdGenerator`; a `Notifier` built by hand falls back to `Application\Default\RandomNotificationIdGenerator` (plain-PHP UUIDv7, not ordered inside one millisecond). |
 | FR-ASSET-001 | Each shipped browser script (bell, preferences) prints one `📦 [notify-kit/…] script loaded` console line per page (REQ-ASSETS-005, `logger.ts`) unless `<html data-nowo-console="quiet">` or `globalThis.NOWO_CONSOLE === 'quiet'`; every other console output stays behind the debug flag. |
 | FR-QA-001 | The TypeScript sources keep co-located Vitest suites under `src/Resources/assets/tests/` (bell, preferences, peers, IIFE entries, logger); they ship no runtime code and are mapped in the inventory like any other file of `src/`. |
+| FR-SET-001 | (0.7.0, REQ-RUNTIME-004) `Contract\Settings\NotifyKitConfigProviderInterface::current()` serves the runtime settings (`inbox.page_size`, `inbox.menu_limit`, `retention.read_days`) as a `NotifyKitConfig`, read on every use; the default `Application\Settings\ConfiguredNotifyKitConfigProvider` overrides nothing. |
+| FR-SET-002 | (0.7.0) `runtime_settings.source: instance_settings` (env-only) wires `Infrastructure\Settings\InstanceSettingsNotifyKitConfigProvider` and the `notify_kit` section (`NotifyKitRuntimeSettingsSection`); an unreadable store falls back to the configuration. `Contract\Settings\NotifyKitSettings` declares every configuration key (type, default, secret, env-only). |
 
 ## Success criteria
 

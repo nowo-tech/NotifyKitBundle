@@ -29,7 +29,11 @@ export type BundleLogger = {
 
 const LOADED_KEY = '__nowoNotifyKitLoaded';
 
-/** True when the page asked for a silent console. */
+/**
+ * True when the page asked for a silent console.
+ *
+ * @returns Whether `scriptLoaded()` stays silent.
+ */
 export function isQuiet(): boolean {
   try {
     if ((globalThis as { NOWO_CONSOLE?: unknown }).NOWO_CONSOLE === 'quiet') {
@@ -42,7 +46,12 @@ export function isQuiet(): boolean {
   }
 }
 
-/** Remembers, for the page, which script names already logged their line; true the first time for $name. */
+/**
+ * Remembers, for the page, which script names already logged their line; true the first time for $name.
+ *
+ * @param name The script name.
+ * @returns True the first time for that name on the page.
+ */
 function firstLoad(name: string): boolean {
   const store = globalThis as unknown as Record<string, Set<string> | undefined>;
   const loaded = store[LOADED_KEY] ?? new Set<string>();
@@ -57,12 +66,17 @@ function firstLoad(name: string): boolean {
 
 /**
  * Creates the logger of one script ($name, e.g. `notify-kit/preferences`).
+ *
+ * @param name The script name used as the prefix.
+ * @param options The build time shown by `scriptLoaded()`.
+ * @returns The logger.
  */
 export function createBundleLogger(name: string, options: BundleLoggerOptions = {}): BundleLogger {
   const prefix = `[${name}]`;
   let debug = false;
 
   return {
+    /** Logs the "script loaded" line once per page (quiet switch honoured). */
     scriptLoaded(): void {
       if (isQuiet() || !firstLoad(name)) {
         return;
@@ -70,19 +84,39 @@ export function createBundleLogger(name: string, options: BundleLoggerOptions = 
       const build = options.buildTime ? `, build: ${options.buildTime}` : '';
       console.log(`📦 ${prefix} script loaded${build}`);
     },
+    /**
+     * Turns the level methods on or off.
+     *
+     * @param enabled True to print debug, warn and error output.
+     */
     setDebug(enabled: boolean): void {
       debug = enabled;
     },
+    /**
+     * Prints a debug line when debug is on.
+     *
+     * @param args The values to print.
+     */
     debug(...args: unknown[]): void {
       if (debug) {
         console.debug(`🔍 ${prefix}`, ...args);
       }
     },
+    /**
+     * Prints a warning when debug is on.
+     *
+     * @param args The values to print.
+     */
     warn(...args: unknown[]): void {
       if (debug) {
         console.warn(`⚠️ ${prefix}`, ...args);
       }
     },
+    /**
+     * Prints an error when debug is on.
+     *
+     * @param args The values to print.
+     */
     error(...args: unknown[]): void {
       if (debug) {
         console.error(`❌ ${prefix}`, ...args);
