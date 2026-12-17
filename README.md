@@ -6,9 +6,9 @@
 
 **Notifications for Symfony: one notify() call, an in-app inbox with a real-time badge, per-person preferences by category and channel, quiet hours and digests, mail / push / Slack channels and GDPR export and erasure.**
 
-> 🚧 **Status: 0.1.0 (S1 core inbox).** The package is built slice by slice from its design contract
-> ([docs/CONTRACT.md](docs/CONTRACT.md), 221-B). S1 ships `notify()` with the in-app rows (coalescing, dedupe, deny
-> by default), the type registry, retention and the schema check; the bell, preferences and channels land with the
+> 🚧 **Status: 0.7.x (pre-1.0).** The package is built slice by slice from its design contract
+> ([docs/CONTRACT.md](docs/CONTRACT.md), 221-B). Released: S1 core inbox (0.1.0), S2 access and UI (0.3.0), S3
+> preferences (0.4.0) and runtime settings (0.7.0); channels, GDPR bridges and the public API (S4 to S6) land with the
 > slices in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 > 📋 **Compatible with Symfony 7.4, 8.0 and 8.1** · PHP 8.2+ (Symfony 8.x requires PHP 8.4+)
@@ -27,8 +27,8 @@ EntityManager.
 
 Available: the entry point, the in-app rows (coalescing, dedupe, write-time access), the type registry, retention, the
 schema check, transaction-safe writes (S1); read-time visibility, the inbox read side, the header bell, the inbox and
-operator pages and the realtime badge (S2, in review); the preferences matrix, its page with autosave and the AuditKit
-bridge (S3, in review). Planned (see the roadmap): the rest.
+operator pages and the realtime badge (S2); the preferences matrix, its page with autosave and the AuditKit bridge (S3);
+runtime settings through a provider port (0.7.0). Planned (see the roadmap): the rest.
 
 - **One entry point**, `NotifierInterface::notify()`: type, recipients (by id), actor, context, target, local URL,
   params, urgency, *involved* people; validated, written after your commit, fanned out per recipient and channel.
@@ -101,10 +101,14 @@ Every key of the contract is already accepted (strict tree): [docs/CONFIGURATION
 make test               # PHPUnit in Docker
 make test-coverage-100  # fails below 100 % of src/
 make release-check      # every gate, demo included
+make test-ts            # TypeScript: type check + Vitest, ends with the global TS %
 ```
 
-- PHP: 100 % of `src/` (gate in CI).
-- TypeScript (bell script): ≥ 90 % (Vitest gate, `make test-ts`).
+| Language | Tests | Coverage (measured 2026-12-17) | Gate |
+| --- | --- | --- | --- |
+| PHP | PHPUnit: unit, integration, kernel, worker, database | **100 %** of `src/` (statements and elements) | 100 % (`make test-coverage-100`) |
+| TypeScript | Vitest (jsdom): bell, preferences, Stimulus peer, IIFE entries, logger | **91.27 %** (min of statements 100 %, branches 91.27 %, functions 100 %, lines 100 %) | 90 % (`make test-ts`, `.scripts/ts-coverage-percent.sh`) |
+| Python | N/A (no Python code) | N/A | N/A |
 
 ## License
 

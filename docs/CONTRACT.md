@@ -49,6 +49,49 @@ Facts that shaped the design:
 
 ---
 
+## Table of contents
+
+- [1. Scope](#1-scope)
+- [2. Package](#2-package)
+- [3. Shape](#3-shape)
+- [4. Public ports (interfaces and value objects)](#4-public-ports-interfaces-and-value-objects)
+  - [4.1 Value objects](#41-value-objects)
+  - [4.2 Application services (bundle-implemented)](#42-application-services-bundle-implemented)
+  - [4.3 Host SPIs (host-implemented; each has a safe default)](#43-host-spis-host-implemented-each-has-a-safe-default)
+- [5. Persistence](#5-persistence)
+  - [5.1 Tables (bundle-owned, referenced by ID: rule 2)](#51-tables-bundle-owned-referenced-by-id-rule-2)
+  - [5.2 ID mode](#52-id-mode)
+  - [5.3 Writes, transactions and events (rules 6 and 7)](#53-writes-transactions-and-events-rules-6-and-7)
+  - [5.4 Schema and migrations (`REQ-ORM-001` rule 5)](#54-schema-and-migrations-req-orm-001-rule-5)
+- [6. Security model](#6-security-model)
+  - [6.1 Access (deny by default, twice)](#61-access-deny-by-default-twice)
+  - [6.2 Content and links](#62-content-and-links)
+  - [6.3 CSRF and HTTP hygiene](#63-csrf-and-http-hygiene)
+  - [6.4 Rate limits and floods](#64-rate-limits-and-floods)
+  - [6.5 Realtime](#65-realtime)
+  - [6.6 Events (ids only, after commit)](#66-events-ids-only-after-commit)
+  - [6.7 Audit](#67-audit)
+- [7. Configuration](#7-configuration)
+  - [7.1 HTTP endpoints](#71-http-endpoints)
+- [8. UI (UiKit + FormKit, `REQ-UI-001/002/003`, `REQ-TWIG-005`)](#8-ui-uikit--formkit-req-ui-001002003-req-twig-005)
+  - [8.1 Header bell](#81-header-bell)
+  - [8.2 Inbox page](#82-inbox-page)
+  - [8.3 Preferences page (Account → Notifications)](#83-preferences-page-account--notifications)
+  - [8.4 Operator page](#84-operator-page)
+  - [8.5 Translations and templates](#85-translations-and-templates)
+- [9. Messenger and scheduled work](#9-messenger-and-scheduled-work)
+- [10. Personal data (`REQ-DATA-001…004`)](#10-personal-data-req-data-001004)
+- [11. Worker-mode design (FrankenPHP, kernel reset false)](#11-worker-mode-design-frankenphp-kernel-reset-false)
+- [12. Beacon migration (how Beacon swaps its code)](#12-beacon-migration-how-beacon-swaps-its-code)
+  - [12.1 Data](#121-data)
+  - [12.2 Code swap](#122-code-swap)
+  - [12.3 What Beacon deletes (line counts from `wc -l`, 2026-11-11)](#123-what-beacon-deletes-line-counts-from-wc--l-2026-11-11)
+- [13. Milestones](#13-milestones)
+- [14. Test strategy (coverage gate ≥ 99 % PHP, ≥ 90 % TS)](#14-test-strategy-coverage-gate--99--php--90--ts)
+- [15. Questions](#15-questions)
+  - [For the owner (Q-O)](#for-the-owner-q-o)
+  - [For Beacon (Q-B)](#for-beacon-q-b)
+
 ## 1. Scope
 
 **In (generic, moves out of Beacon):**

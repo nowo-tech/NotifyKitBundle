@@ -33,7 +33,12 @@ export class NotifyKitPreferences {
   private readonly cleanups: Array<() => void> = [];
   private dialog: HTMLDialogElement | null = null;
 
-  /** Binds $element once and returns its controller. */
+  /**
+   * Binds $element once and returns its controller.
+   *
+   * @param element The `[data-nowo-notify-kit-preferences]` grid element.
+   * @returns The controller bound to that element.
+   */
   static attach(element: HTMLElement): NotifyKitPreferences {
     const existing = bound.get(element);
     if (existing) {
@@ -45,6 +50,11 @@ export class NotifyKitPreferences {
     return preferences;
   }
 
+  /**
+   * Hides the submit button, remembers the scope selects and starts the listeners.
+   *
+   * @param root The grid element.
+   */
   private constructor(root: HTMLElement) {
     this.root = root;
     this.form = root.querySelector<HTMLFormElement>('form');
@@ -68,12 +78,20 @@ export class NotifyKitPreferences {
     bound.delete(this.root);
   }
 
-  /** Resolves once every queued save finished. */
+  /**
+   * Resolves once every queued save finished.
+   *
+   * @returns Resolves when the save queue is empty.
+   */
   idle(): Promise<void> {
     return this.queue;
   }
 
-  /** Builds the changes of an input's change and queues them. */
+  /**
+   * Builds the changes of an input's change and queues them.
+   *
+   * @param target The changed element.
+   */
   private onChange(target: EventTarget | null): void {
     if (target instanceof HTMLInputElement && target.matches('[data-nowo-notify-kit-cell]')) {
       const row = this.scopeSelect(target.dataset.context ?? '', target.dataset.category ?? '');
@@ -86,7 +104,11 @@ export class NotifyKitPreferences {
     }
   }
 
-  /** Opens a context's overrides in a dialog. */
+  /**
+   * Opens a context's overrides in a dialog.
+   *
+   * @param event The click inside the grid.
+   */
   private onClick(event: MouseEvent): void {
     const link = (event.target as Element | null)?.closest?.('a[data-nowo-notify-kit-override]');
     if (!(link instanceof HTMLAnchorElement) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -96,7 +118,12 @@ export class NotifyKitPreferences {
     void this.openOverrides(link.href);
   }
 
-  /** Loads the context grid (no redirects, HTML only) and shows it in a modal dialog; follows the link on failure. */
+  /**
+   * Loads the context grid (no redirects, HTML only) and shows it in a modal dialog; follows the link on failure.
+   *
+   * @param href The URL of the context grid page.
+   * @returns Resolves once the dialog is shown or the navigation started.
+   */
   async openOverrides(href: string): Promise<void> {
     const url = new URL(href, window.location.href);
     url.searchParams.set('fragment', '1');
@@ -118,6 +145,12 @@ export class NotifyKitPreferences {
     }
   }
 
+  /**
+   * Shows a context grid in a modal dialog, autosaved like the page; the dialog is removed when it closes.
+   *
+   * @param title The dialog heading.
+   * @param grid The grid element of the fragment.
+   */
   private showDialog(title: string, grid: HTMLElement): void {
     this.dialog?.close();
     const dialog = document.createElement('dialog');
@@ -164,6 +197,13 @@ export class NotifyKitPreferences {
     grid.querySelector<HTMLElement>('input, select')?.focus();
   }
 
+  /**
+   * Builds the change of one cell.
+   *
+   * @param input The cell checkbox.
+   * @param scope The scope of its row.
+   * @returns The change, with the token of the state the page showed.
+   */
   private change(input: HTMLInputElement, scope: string): Change {
     return {
       context: input.dataset.context ?? '',
@@ -175,6 +215,12 @@ export class NotifyKitPreferences {
     };
   }
 
+  /**
+   * Finds the hidden token field of a cell.
+   *
+   * @param input The cell checkbox.
+   * @returns The token input, or null.
+   */
   private token(input: HTMLElement): HTMLInputElement | null {
     const id = input.dataset.tokenId;
     const field = id ? this.root.ownerDocument.getElementById(id) : null;
@@ -182,23 +228,52 @@ export class NotifyKitPreferences {
     return field instanceof HTMLInputElement ? field : null;
   }
 
+  /**
+   * The cell checkboxes of one row.
+   *
+   * @param context The context of the row.
+   * @param category The category of the row.
+   * @returns The checkboxes.
+   */
   private rowCells(context: string, category: string): HTMLInputElement[] {
     return Array.from(this.root.querySelectorAll<HTMLInputElement>('input[data-nowo-notify-kit-cell]')).filter(
       (cell) => (cell.dataset.context ?? '') === context && cell.dataset.category === category,
     );
   }
 
+  /**
+   * The scope select of one row.
+   *
+   * @param context The context of the row.
+   * @param category The category of the row.
+   * @returns The select, or null.
+   */
   private scopeSelect(context: string, category: string): HTMLSelectElement | null {
     return Array.from(this.root.querySelectorAll<HTMLSelectElement>('select[data-nowo-notify-kit-scope]')).find(
       (select) => (select.dataset.context ?? '') === context && select.dataset.category === category,
     ) ?? null;
   }
 
-  /** Queues one save; the inputs are disabled while it runs. */
+  /**
+   * Queues one save; the inputs are disabled while it runs.
+   *
+   * @param changes The changes to save.
+   * @param inputs The inputs the changes come from (in the same order).
+   * @param origin The input the person changed (reverted on failure).
+   */
   private save(changes: Change[], inputs: Array<HTMLInputElement | HTMLSelectElement>, origin: HTMLInputElement | HTMLSelectElement): void {
     this.queue = this.queue.then(() => this.send(changes, inputs, origin, true));
   }
 
+  /**
+   * Posts the changes; applies the answer, reports a stale state, retries once after a lock conflict, reverts on failure.
+   *
+   * @param changes The changes to save.
+   * @param inputs The inputs the changes come from (in the same order).
+   * @param origin The input the person changed (reverted on failure).
+   * @param retry Whether a lock conflict may still be retried.
+   * @returns Resolves once the save finished.
+   */
   private async send(changes: Change[], inputs: Array<HTMLInputElement | HTMLSelectElement>, origin: HTMLInputElement | HTMLSelectElement, retry: boolean): Promise<void> {
     const url = this.root.dataset.cellsUrl;
     if (!url) {
@@ -250,7 +325,11 @@ export class NotifyKitPreferences {
     }
   }
 
-  /** Puts the server's cells into the inputs (value, scope, token). */
+  /**
+   * Puts the server's cells into the inputs (value, scope, token).
+   *
+   * @param cells The cells returned by the server.
+   */
   apply(cells: CellState[]): void {
     for (const cell of cells) {
       const input = Array.from(this.root.querySelectorAll<HTMLInputElement>('input[data-nowo-notify-kit-cell]')).find(
@@ -272,7 +351,11 @@ export class NotifyKitPreferences {
     }
   }
 
-  /** Undoes the change that could not be saved. */
+  /**
+   * Undoes the change that could not be saved.
+   *
+   * @param origin The input the person changed.
+   */
   private revert(origin: HTMLInputElement | HTMLSelectElement): void {
     if (origin instanceof HTMLInputElement) {
       origin.checked = !origin.checked;
@@ -281,19 +364,36 @@ export class NotifyKitPreferences {
     }
   }
 
+  /**
+   * Announces a status in the polite live region.
+   *
+   * @param key The data attribute holding the text.
+   */
   private say(key: 'savingLabel' | 'savedLabel' | 'staleLabel' | 'errorLabel'): void {
     if (this.status) {
       this.status.textContent = this.root.dataset[key] ?? '';
     }
   }
 
+  /**
+   * Adds a listener that destroy() removes.
+   *
+   * @param target The event target.
+   * @param type The event type.
+   * @param handler The listener.
+   */
   private listen(target: EventTarget, type: string, handler: (event: Event) => void): void {
     target.addEventListener(type, handler);
     this.cleanups.push(() => target.removeEventListener(type, handler));
   }
 }
 
-/** Binds every preferences grid of the document. */
+/**
+ * Binds every preferences grid of the document.
+ *
+ * @param root The node to search (default: the document).
+ * @returns The controllers bound.
+ */
 export function attachAll(root: ParentNode = document): NotifyKitPreferences[] {
   return Array.from(root.querySelectorAll<HTMLElement>('[data-nowo-notify-kit-preferences]')).map((element) => NotifyKitPreferences.attach(element));
 }

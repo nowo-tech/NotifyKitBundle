@@ -19,6 +19,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- JSDoc of the bell, preferences, logger and Stimulus peer sources: every function and method documents its
+  parameters (`@param`) and return value (`@returns`) (REQ-ASSETS-002). The shipped scripts are rebuilt; only their
+  build stamp changes.
+- `.scripts/ts-coverage-percent.sh` prints the global TypeScript coverage (min of statements / branches / functions /
+  lines) at the end of `make test-ts` and of the CI job "TypeScript (bell script)", and fails below 90 %
+  (REQ-TEST-009). README "Tests and coverage" shows the measured values per language (REQ-TEST-007) and the status
+  note follows the released slices.
+- docs: CONTRACT gains a table of contents; CONFIGURATION, INSTALLATION and ROADMAP list every section (REQ-DOCS-005).
+  Spec Kit: the runtime settings files of 0.7.0 are mapped (FR-SET-001, FR-SET-002; 170/170 files, REQ-SPECKIT-003).
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
