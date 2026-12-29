@@ -56,8 +56,10 @@ final class ConflictMappingTest extends TestCase
     {
         self::assertTrue(ConflictCode::RetrySafe->retrySafe());
         self::assertFalse(ConflictCode::Committed->retrySafe());
-        self::assertSame('CONFLICT_001', ConflictCode::RetrySafe->value);
-        self::assertSame('CONFLICT_002', ConflictCode::Committed->value);
+        self::assertSame(
+            ['RetrySafe' => 'CONFLICT_001', 'Committed' => 'CONFLICT_002'],
+            array_column(ConflictCode::cases(), 'value', 'name'),
+        );
     }
 
     /**
