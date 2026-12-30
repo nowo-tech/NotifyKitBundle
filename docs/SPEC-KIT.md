@@ -201,12 +201,12 @@ Every Nowo bundle with Spec Kit must ship:
 **Audit command (maintainers):**
 
 ```bash
-find src config -type f | wc -l
+find src -type f | wc -l
 ```
 
 The **Total production sources** row in `code-inventory.md` must match this count.
 
-In **NotifyKitBundle**, the baseline inventory covers **12/12** files under `src/` (4 PHP, 7 translation catalogues, the XML mapping folder README; no `config/` files) — see [`specs/001-baseline/code-inventory.md`](../specs/001-baseline/code-inventory.md).
+In **NotifyKitBundle**, the baseline inventory covers **170/170** files under `src/` (137 PHP, 11 TypeScript, 8 Twig, 7 translation catalogues, 3 XML, 2 JavaScript, 1 CSS and the XML mapping folder README; no `config/` files) — see [`specs/001-baseline/code-inventory.md`](../specs/001-baseline/code-inventory.md).
 
 ---
 

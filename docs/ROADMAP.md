@@ -9,7 +9,7 @@ an **immediate** REQ-SEC-004 audit before a tag that contains them; the rest is 
 - [Slices](#slices)
 - [Road to 1.0.0](#road-to-100)
 - [Owner decisions (2026-11-12)](#owner-decisions-2026-11-12)
-- [Beacon answers](#beacon-answers)
+- [the host application answers](#the-host-application-answers)
 - [S1 notes (contract deviations)](#s1-notes-contract-deviations)
 - [Audit QL (2026-11-15, PR #2) — fixed in S1](#audit-ql-2026-11-15-pr-2--fixed-in-s1)
 - [Deferred to S2 and later (audit QL)](#deferred-to-s2-and-later-audit-ql)
@@ -28,7 +28,7 @@ an **immediate** REQ-SEC-004 audit before a tag that contains them; the rest is 
 | **S4** channels | 0.4.0 | Async fan-out, delivery idempotency, mail (Mailer + MailKit), push (PwaBundle), Slack (SlackKit), quiet hours, digests, rate limits, scheduler recipe | Batched | Not started |
 | **S5** GDPR + bridges | 0.5.0 | UserKit eraser + export (+ actor unlinking), ChatKit bridge, ApiToken expiring bridge, InstanceSettings provider, translations ×7, docs | Batched | Not started |
 | **S6** public API + 1.0 | 0.6.0 → **1.0.0** | `<prefix>/notifications/v1` + OpenAPI (off by default), `bundle-req-audit` 100 %, SEC-004 batch audit on S0–S6 | **Immediate** for the API | Not started |
-| Beacon | after 1.0.0 | Contract §12 phase 1, then phase 2 (Slack DM) | Beacon's own | Waiting for 1.0.0 |
+| The host application | after 1.0.0 | Contract §12 phase 1, then phase 2 (Slack DM) | The host application's own | Waiting for 1.0.0 |
 
 ## Road to 1.0.0
 
@@ -52,7 +52,7 @@ What is left:
 - **REQ-SEC-004:** appendix QL (0.1.0 S1), SE and SI (batches, 0.1.1 / 0.1.2 checks) and TJ (0.2.0, release OK) cover
   everything released. S2 needs its immediate audit (access control, read-time visibility, CSRF, realtime topics)
   before `0.3.0`; nothing covers S3 to S6 yet.
-- **Owner decisions:** none open. Q-O1 to Q-O12 answered 2026-11-12, S1 deviations accepted 2026-11-15, Beacon Q-B1 to
+- **Owner decisions:** none open. Q-O1 to Q-O12 answered 2026-11-12, S1 deviations accepted 2026-11-15, the host application Q-B1 to
   Q-B6 answered as recommended. The API in S6 needs ApiTokenBundle (module `notifications`), which is itself before 1.0.0.
 - **Final gate:** `bundle-req-audit` at 100 %, then the REQ-SEC-004 batch audit over S0 to S6, then `1.0.0`.
 
@@ -75,12 +75,12 @@ Every owner question of the contract is answered with its recommendation:
 | Q-O9 | SMS channel (SmsKit) as a 1.x bridge, opt-in only |
 | Q-O10 | No admin broadcast in 1.0 |
 | Q-O11 | Mercure topic hashed per recipient (`notify-kit/r/<hmac>`) by default |
-| Q-O12 | Beacon's inbox / preferences GDPR export gap waits for the bundle (S5); recorded in Beacon's REQ-DATA-004 checklist meanwhile |
+| Q-O12 | The host application's inbox / preferences GDPR export gap waits for the bundle (S5); recorded in the host application's REQ-DATA-004 checklist meanwhile |
 | 221-A Q-O11 / Q-O12 | XML mapping by default + attribute twin; `RecipientRef` copied in this bundle |
 
-## Beacon answers
+## The host application answers
 
-Beacon accepted every recommendation of contract §15 (recorded 2026-11-15):
+The host application accepted every recommendation of contract §15 (recorded 2026-11-15):
 
 | # | Answer |
 | --- | --- |
@@ -88,8 +88,8 @@ Beacon accepted every recommendation of contract §15 (recorded 2026-11-15):
 | Q-B2 | Slack DM preferences, quiet hours and digest move in phase 2 |
 | Q-B3 | The bundle Mercure topic (`notify-kit/r/<hmac>`) |
 | Q-B4 | Recipient ids are user UUIDs |
-| Q-B5 | Issue toasts and the Web Push presentation of `issue.*` types stay in Beacon (a presenter) |
-| Q-B6 | Beacon calls `InboxInterface::forgetContext(project)` from its project deletion flow |
+| Q-B5 | Issue toasts and the Web Push presentation of `issue.*` types stay in the host application (a presenter) |
+| Q-B6 | The host application calls `InboxInterface::forgetContext(project)` from its project deletion flow |
 
 ## S1 notes (contract deviations)
 
@@ -105,7 +105,7 @@ sets `doctrine.transaction_runner` to a retrying adapter.
 | §4.1 `dedupeKey` (no table in §5.1) | New table `<prefix>notify_dedupe` (`sha256` of the key, `expires_at`), claimed in **one upsert**: `INSERT … ON DUPLICATE KEY UPDATE expires_at = IF(expires_at <= ?, ?, expires_at)` on MySQL / MariaDB, `INSERT … ON CONFLICT (key_hash) DO UPDATE … WHERE expires_at <= ?` elsewhere | Transactional with the write; no locking read and no update of a missing key, so no gap lock (audit QL-L1: the first S1 version updated before inserting and deadlocked on MySQL); the key itself is never stored |
 | §4.2 `InboxInterface` | S1 ships `forgetContext()` only; unread count, pages and row operations come with the visibility re-check in S2 | No read API without read-time visibility |
 | §6.1 write-time access (listed under S2 in §13) | In S1, with `PersonalOnlyAccessChecker` as the default | A 0.1.0 must not write context rows without the access check |
-| §3 / §6.1 a type without permission and a context | Refused (deny by default; owner 2026-11-15) | The contract leaves the case open; Beacon gives every project type a permission |
+| §3 / §6.1 a type without permission and a context | Refused (deny by default; owner 2026-11-15) | The contract leaves the case open; the host application gives every project type a permission |
 | §4.2 failures of `notify()` | `TransientStorageFailure` propagates (409 + Retry-After + `CONFLICT_001` at the edge since 0.2.0; 503 was the 0.1 answer); retry only through `doctrine.transaction_runner` (owner 2026-11-15) | No silent loss of a notification; no hidden retries of a committed producer request |
 
 ## Audit QL (2026-11-15, PR #2) — fixed in S1
@@ -168,8 +168,8 @@ the others stay open and ride with the next slices.
 | §4.2 `PreferencesInterface` (matrix, quiet hours, digest) | S3 ships `matrixFor()`, `save()` and `resetContext()`; `quietHours()` / `saveQuietHours()` / `digest()` / `saveDigest()` and `notify_channel_setting` come with S4 | Quiet hours and digests only matter for the out-of-band channels (S4) |
 | §4.2 `save(): void` | `save()` returns the changed cells (`list<PreferenceKey>`) and takes per-cell expectations (`PreferenceExpectation`) | REQ-RUNTIME-003: optimistic concurrency of the autosave (409 + `CONFLICT_001` when stale) |
 | §4.2 (no reset method) | `resetContext()` for *Reset to account settings* (§8.3) | The page needs it; a set of per-cell deletes would need every key |
-| §8.3 matrix columns | `in_app` plus the channels the registered types name; out-of-band channels are stored and readable now, delivered from S4 | Beacon can read the preferences for its member alerts before S4 (§12.2); no channel SPI yet |
-| §8.3 "searchable list" of contexts | A plain list of the provider's contexts (with their group) | A search field joins when a host has many contexts (Beacon: tens of projects) |
+| §8.3 matrix columns | `in_app` plus the channels the registered types name; out-of-band channels are stored and readable now, delivered from S4 | The host application can read the preferences for its member alerts before S4 (§12.2); no channel SPI yet |
+| §8.3 "searchable list" of contexts | A plain list of the provider's contexts (with their group) | A search field joins when a host has many contexts (the host application: tens of projects) |
 | §8.3 Push / Slack device links, quiet hours, digest | Not on the page | S4 (channels) |
 | §6.4 `limits.ui_writes` | Still not enforced (S4, with the other rate limits) | As in S2: logged-in person, CSRF, own rows only |
 | §6.7 audit of the channel switch | Only preference changes and *Run retention now* are audited | There is no operator channel switch before S4 |

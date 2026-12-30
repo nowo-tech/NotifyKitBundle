@@ -3,7 +3,7 @@
 **Feature Branch**: `feat/s1`
 **Created**: 2026-11-15
 **Status**: Implemented (first tag 0.1.0)
-**Input**: Contract 221-B §4–§6, §9, §11, §13 (S1) and §14; owner Q-O answers and Beacon Q-B answers as recommended;
+**Input**: Contract 221-B §4–§6, §9, §11, §13 (S1) and §14; owner Q-O answers and the host application Q-B answers as recommended;
 house bar (`BUNDLES_FIX_RULES.md`: architecture bar, worker mode, LQ binary collation, load readiness).
 
 Deviations from the contract text are listed in [`docs/ROADMAP.md`](../../docs/ROADMAP.md#s1-notes-contract-deviations).
