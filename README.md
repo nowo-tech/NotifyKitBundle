@@ -83,17 +83,28 @@ Every key of the contract is already accepted (strict tree): [docs/CONFIGURATION
 
 - [Installation](docs/INSTALLATION.md)
 - [Configuration](docs/CONFIGURATION.md)
-- [Usage](docs/USAGE.md) (incl. the bell and pages, and using it from a DDD / hexagonal application)
-- [Templates](docs/TEMPLATES.md) (pages, partials, assets, overrides)
-- [Roadmap](docs/ROADMAP.md) (slices and open questions)
-- [Contract](docs/CONTRACT.md)
+- [Usage](docs/USAGE.md)
+- [Contributing](docs/CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Upgrading](docs/UPGRADING.md)
+- [Release](docs/RELEASE.md)
 - [Security](docs/SECURITY.md)
+- [Engram](docs/ENGRAM.md)
+- [Spec-driven development](docs/SPEC-DRIVEN-DEVELOPMENT.md)
+- [GitHub Spec Kit](docs/SPEC-KIT.md)
+- [Roadmap](docs/ROADMAP.md)
+
+### Additional documentation
+
+- [Templates, partials, assets and overrides](docs/TEMPLATES.md)
+- [Contract](docs/CONTRACT.md)
+- [Concurrency](docs/CONCURRENCY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [PSR evaluation](docs/PSR.md)
+- [GitHub Actions CI requirements](docs/GITHUB_CI.md)
 - [FrankenPHP worker audit](docs/FRANKENPHP-WORKER-AUDIT.md)
 - [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md)
-- [Upgrading](docs/UPGRADING.md) · [Changelog](docs/CHANGELOG.md) · [Release](docs/RELEASE.md)
-- [Architecture](docs/ARCHITECTURE.md) · [PSR](docs/PSR.md) · [Spec-driven development](docs/SPEC-DRIVEN-DEVELOPMENT.md) · [Spec Kit](docs/SPEC-KIT.md)
-- [Contributing](docs/CONTRIBUTING.md) · [GitHub CI](docs/GITHUB_CI.md) · [Engram](docs/ENGRAM.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Tests and coverage
 
