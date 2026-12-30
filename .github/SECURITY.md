@@ -4,10 +4,7 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| unreleased (`main`, scaffold) | :x: (no release yet) |
-
-The first supported release is 1.0.0, after the REQ audit and the REQ-SEC-004 security audit (see
-[docs/ROADMAP.md](../docs/ROADMAP.md)).
+| 0.7.x   | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
