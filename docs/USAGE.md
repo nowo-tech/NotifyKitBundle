@@ -209,7 +209,7 @@ changed (`all: true` for *mark all*, `read: false` for *mark unread*).
 | `poll` | The bell polls `…/count` every `realtime.poll_seconds` (≥ 10), paused while the tab is hidden |
 | `off` | No updates; the count refreshes on the next page |
 
-With `realtime.publisher` your own `RealtimePublisherInterface` service is called instead (Beacon keeps its topic,
+With `realtime.publisher` your own `RealtimePublisherInterface` service is called instead (the host application keeps its topic,
 Q-B3); dispatch `nowo-notify-kit:updated` on `document` with `detail: {unread: n}` to update the bell. A failing
 publisher is logged and never fails the request.
 
@@ -262,7 +262,7 @@ nowo_notify_kit:
         contexts: { provider: App\Notifications\ProjectContexts }   # ContextProviderInterface: the person's projects
 ```
 
-**Merge order** (Beacon's, contract §14), for one type, channel and context:
+**Merge order** (the host application's, contract §14), for one type, channel and context:
 
 1. a channel the type locks (`in_app` unless `in_app_optional`, plus `locked_channels`) is always on;
 2. the **master switch** off (`''`, `*`, `*`) → off;
